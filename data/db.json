@@ -1,0 +1,324 @@
+{
+  "users": [
+    {
+      "id": "u1",
+      "role": "admin",
+      "username": "admin",
+      "password": "123",
+      "name": "Sardor Rahimov",
+      "title": "Markaz Direktori"
+    },
+    {
+      "id": "u2",
+      "role": "teacher",
+      "username": "teacher",
+      "password": "123",
+      "name": "Jasur Karimov",
+      "subject": "Ingliz tili (IELTS)",
+      "sharePercent": 45,
+      "lessonsCount": 24,
+      "bonus": 600000
+    },
+    {
+      "id": "u3",
+      "role": "teacher",
+      "username": "teacher2",
+      "password": "123",
+      "name": "Nilufar Alimova",
+      "subject": "Matematika & SAT",
+      "sharePercent": 50,
+      "lessonsCount": 20,
+      "bonus": 400000
+    },
+    {
+      "id": "u4",
+      "role": "student",
+      "username": "student",
+      "password": "123",
+      "name": "Azizbek Tursunov",
+      "groupId": "g1",
+      "phone": "+998 90 123 45 67",
+      "parentId": "u6",
+      "balance": 650000,
+      "paid": true
+    },
+    {
+      "id": "u5",
+      "role": "student",
+      "username": "student2",
+      "password": "123",
+      "name": "Madina Sobirova",
+      "groupId": "g1",
+      "phone": "+998 91 234 56 78",
+      "parentId": "u6",
+      "balance": 0,
+      "paid": false
+    },
+    {
+      "id": "u6",
+      "role": "parent",
+      "username": "parent",
+      "password": "123",
+      "name": "Otabek Tursunov",
+      "childIds": [
+        "u4",
+        "u5"
+      ],
+      "phone": "+998 93 555 44 33",
+      "telegramChatId": "104928172"
+    }
+  ],
+  "groups": [
+    {
+      "id": "g1",
+      "name": "IELTS Intensive A1",
+      "teacherId": "u2",
+      "room": "1-xona",
+      "days": "Du-Cho-Ju",
+      "time": "14:00 - 16:00",
+      "fee": 650000
+    },
+    {
+      "id": "g2",
+      "name": "SAT Math Pro",
+      "teacherId": "u3",
+      "room": "2-xona",
+      "days": "Se-Pa-Sha",
+      "time": "16:00 - 18:00",
+      "fee": 700000
+    },
+    {
+      "id": "g3",
+      "name": "General English B2",
+      "teacherId": "u2",
+      "room": "3-xona",
+      "days": "Du-Cho-Ju",
+      "time": "16:00 - 18:00",
+      "fee": 550000
+    }
+  ],
+  "leads": [
+    {
+      "id": "l1",
+      "name": "Javohir Qodirov",
+      "phone": "+998 90 987 65 43",
+      "course": "IELTS Intensive",
+      "stage": "trial_booked",
+      "createdAt": "2026-11-22"
+    },
+    {
+      "id": "l2",
+      "name": "Sevara Yusupova",
+      "phone": "+998 93 456 78 90",
+      "course": "SAT Math Pro",
+      "stage": "new",
+      "createdAt": "2026-11-21"
+    },
+    {
+      "id": "l3",
+      "name": "Dilshod Mamatov",
+      "phone": "+998 99 111 22 33",
+      "course": "General English",
+      "stage": "attended",
+      "createdAt": "2026-11-20"
+    },
+    {
+      "id": "l4",
+      "name": "Kamola Rustamova",
+      "phone": "+998 97 333 44 55",
+      "course": "IELTS Intensive",
+      "stage": "enrolled",
+      "createdAt": "2026-11-19"
+    }
+  ],
+  "payments": [
+    {
+      "id": "p1",
+      "receiptNo": "EDU-2026-1001",
+      "studentId": "u4",
+      "studentName": "Azizbek Tursunov",
+      "groupName": "IELTS Intensive A1",
+      "amount": 650000,
+      "method": "Payme",
+      "date": "2026-11-05"
+    },
+    {
+      "id": "p2",
+      "receiptNo": "EDU-2026-1002",
+      "studentId": "u5",
+      "studentName": "Madina Sobirova",
+      "groupName": "IELTS Intensive A1",
+      "amount": 650000,
+      "method": "Naqd",
+      "date": "2026-10-06"
+    }
+  ],
+  "expenses": [
+    {
+      "id": "e1",
+      "category": "Ijara",
+      "title": "Bino ijarasi (Noyabr)",
+      "amount": 8500000,
+      "date": "2026-11-01"
+    },
+    {
+      "id": "e2",
+      "category": "Reklama",
+      "title": "Instagram va Telegram Target",
+      "amount": 2200000,
+      "date": "2026-11-10"
+    },
+    {
+      "id": "e3",
+      "category": "Kommunal",
+      "title": "Elektr va Internet",
+      "amount": 950000,
+      "date": "2026-11-12"
+    },
+    {
+      "id": "e4",
+      "category": "Soliq",
+      "title": "Yagona soliq to'lovi",
+      "amount": 1800000,
+      "date": "2026-11-15"
+    }
+  ],
+  "tests": [
+    {
+      "id": "t1",
+      "title": "IELTS Grammar & Vocabulary Checkpoint",
+      "groupId": "g1",
+      "teacherId": "u2",
+      "durationMinutes": 15,
+      "questions": [
+        {
+          "id": "q1",
+          "text": "Choose the correct academic synonym for \"significant\":",
+          "options": [
+            "Trivial",
+            "Substantial",
+            "Ambiguous",
+            "Negligible"
+          ],
+          "correctIndex": 1
+        },
+        {
+          "id": "q2",
+          "text": "By the time the lecture started, most students ___ their seats.",
+          "options": [
+            "take",
+            "have taken",
+            "had taken",
+            "will take"
+          ],
+          "correctIndex": 2
+        }
+      ],
+      "results": [
+        {
+          "studentId": "u4",
+          "studentName": "Azizbek Tursunov",
+          "score": 2,
+          "total": 2,
+          "date": "2026-11-20"
+        }
+      ]
+    }
+  ],
+  "timetable": [
+    {
+      "id": "tt1",
+      "day": "Dushanba",
+      "time": "14:00 - 16:00",
+      "room": "1-xona",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "teacherName": "Jasur Karimov"
+    },
+    {
+      "id": "tt2",
+      "day": "Chorshanba",
+      "time": "14:00 - 16:00",
+      "room": "1-xona",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "teacherName": "Jasur Karimov"
+    },
+    {
+      "id": "tt3",
+      "day": "Juma",
+      "time": "14:00 - 16:00",
+      "room": "1-xona",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "teacherName": "Jasur Karimov"
+    },
+    {
+      "id": "tt4",
+      "day": "Seshanba",
+      "time": "16:00 - 18:00",
+      "room": "2-xona",
+      "groupId": "g2",
+      "groupName": "SAT Math Pro",
+      "teacherName": "Nilufar Alimova"
+    },
+    {
+      "id": "tt5",
+      "day": "Payshanba",
+      "time": "16:00 - 18:00",
+      "room": "2-xona",
+      "groupId": "g2",
+      "groupName": "SAT Math Pro",
+      "teacherName": "Nilufar Alimova"
+    }
+  ],
+  "attendanceRecords": [
+    {
+      "id": "att_1795379587905",
+      "date": "2026-11-22",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "studentId": "u4",
+      "studentName": "Azizbek Tursunov",
+      "status": "Keldi",
+      "time": "01:33",
+      "method": "Jonli QR-Skaner"
+    },
+    {
+      "id": "att1",
+      "date": "2026-11-20",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "studentId": "u4",
+      "studentName": "Azizbek Tursunov",
+      "status": "Keldi",
+      "time": "14:02",
+      "method": "QR-Skaner"
+    },
+    {
+      "id": "att2",
+      "date": "2026-11-20",
+      "groupId": "g1",
+      "groupName": "IELTS Intensive A1",
+      "studentId": "u5",
+      "studentName": "Madina Sobirova",
+      "status": "Kechikdi",
+      "time": "14:14",
+      "method": "QR-Skaner"
+    }
+  ],
+  "telegramLogs": [
+    {
+      "id": "tg1",
+      "recipient": "Otabek Tursunov (+998 93 555 44 33)",
+      "type": "To'lov eslatmasi",
+      "message": "Hurmatli ota-ona! Farzandingiz Madina Sobirova uchun oylik to'lov muddati yaqinlashmoqda.",
+      "status": "Yuborildi",
+      "time": "2026-11-22 10:30"
+    }
+  ],
+  "telegramConfig": {
+    "botToken": "",
+    "defaultChatId": ""
+  }
+}
