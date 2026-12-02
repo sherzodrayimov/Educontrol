@@ -6,14 +6,22 @@
   <title>EDUCONTROL — O'quv markazi CRM, ERP va Mock-Lab tizimi</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    :root {
+      --mx: 50%;
+      --my: 30%;
+    }
+
     .login-geometric-bg {
-      background-color: #0f172a;
+      position: relative;
+      overflow-x: hidden;
+      background-color: #090e1a;
       background-image:
-        radial-gradient(at 15% 20%, rgba(79, 70, 229, 0.35) 0px, transparent 50%),
-        radial-gradient(at 85% 80%, rgba(14, 165, 233, 0.25) 0px, transparent 50%),
-        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+        radial-gradient(650px circle at var(--mx) var(--my), rgba(99, 102, 241, 0.22), transparent 60%),
+        radial-gradient(at 15% 20%, rgba(79, 70, 229, 0.32) 0px, transparent 50%),
+        radial-gradient(at 85% 80%, rgba(14, 165, 233, 0.24) 0px, transparent 50%),
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
     }
 
     .app-grid-bg {
@@ -24,17 +32,130 @@
       background-size: 28px 28px;
     }
 
+    @keyframes floatAmbient {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(18px, -22px, 0) scale(1.06); }
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes qSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes backdropFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes modalSpring {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+
+    @keyframes inputPulse {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.45); }
+      100% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0); }
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(24px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes toastBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+
+    .animate-float-slow {
+      animation: floatAmbient 9s ease-in-out infinite;
+    }
+
+    .animate-float-delayed {
+      animation: floatAmbient 11s ease-in-out 2.5s infinite reverse;
+    }
+
+    .animate-page-enter {
+      animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .animate-q-switch {
+      animation: qSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .animate-shake {
+      animation: shakeError 0.38s ease-in-out;
+    }
+
+    .animate-input-pulse {
+      animation: inputPulse 0.55s ease-out;
+    }
+
+    .edu-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .edu-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.12);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
+    .edu-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .edu-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
       z-index: 9999;
       background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(4px);
+      backdrop-filter: blur(5px);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 1rem;
       overflow-y: auto;
+      animation: backdropFade 0.2s ease-out both;
     }
 
     .modal-panel {
@@ -44,12 +165,22 @@
       overflow-y: auto;
       background: #ffffff;
       border-radius: 1.25rem;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.32);
       border: 1px solid #e2e8f0;
+      animation: modalSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .modal-panel-wide {
       max-width: 64rem;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .toast-progress-bar {
+      transform-origin: left;
+      animation: toastBar 3.6s linear forwards;
     }
 
     @media print {
@@ -485,7 +616,6 @@
       const db = readLocalDb();
       const cleanUrl = url.split('?')[0];
 
-      // 1. Login
       if (method === 'POST' && cleanUrl === '/api/login') {
         const { role, username, password } = body;
         const user = db.users.find(
@@ -494,23 +624,20 @@
             u.username.toLowerCase() === String(username || '').trim().toLowerCase() &&
             u.password === password
         );
-        if (!user) throw new Error('Login, parol yoki rol noto\'g\'ri!');
+        if (!user) throw new Error('Login, parol yoki tanlangan rol noto\'g\'ri!');
         return { user };
       }
 
-      // 2. Full State
       if (method === 'GET' && cleanUrl === '/api/state') {
         return db;
       }
 
-      // 3. Reset Demo DB
       if (method === 'POST' && cleanUrl === '/api/reset') {
         const fresh = createSeedDatabase();
         writeLocalDb(fresh);
         return { ok: true, data: fresh };
       }
 
-      // 4. Leads CRUD
       if (method === 'POST' && cleanUrl === '/api/leads') {
         const lead = {
           id: makeId('lead'),
@@ -563,7 +690,6 @@
         return { ok: true };
       }
 
-      // 5. Teachers CRUD
       if (method === 'POST' && cleanUrl === '/api/teachers') {
         const username = String(body.username || '').trim();
         if (db.users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
@@ -604,7 +730,6 @@
         return { ok: true };
       }
 
-      // 6. Groups CRUD
       if (method === 'POST' && cleanUrl === '/api/groups') {
         const group = {
           id: makeId('grp'),
@@ -641,7 +766,6 @@
         return { ok: true };
       }
 
-      // 7. Students CRUD & Payments
       if (method === 'POST' && cleanUrl === '/api/students') {
         const name = String(body.name || '').trim();
         const baseUser = name.toLowerCase().split(' ')[0].replace(/[^a-z0-9]/g, '') || 'student';
@@ -711,7 +835,6 @@
         return { payment };
       }
 
-      // 8. Manual Attendance + Auto Telegram Alert
       if (method === 'POST' && cleanUrl === '/api/attendance/manual') {
         const { groupId, studentId, status, reason, date } = body;
         const attDate = date || todayISO();
@@ -765,7 +888,6 @@
         return { record, autoNotified };
       }
 
-      // 9. Expenses CRUD
       if (method === 'POST' && cleanUrl === '/api/expenses') {
         const expense = {
           id: makeId('exp'),
@@ -786,7 +908,6 @@
         return { ok: true };
       }
 
-      // 10. Timetable CRUD with Room & Teacher Conflict Detection
       if (method === 'POST' && cleanUrl === '/api/timetable') {
         const { day, time, room, groupId } = body;
         const group = db.groups.find((g) => g.id === groupId);
@@ -829,7 +950,6 @@
         return { ok: true };
       }
 
-      // 11. Mock Tests CRUD & Submit
       if (method === 'POST' && cleanUrl === '/api/tests') {
         const test = {
           id: makeId('tst'),
@@ -898,7 +1018,6 @@
         return { result, test };
       }
 
-      // 12. Telegram Bot Send
       if (method === 'POST' && cleanUrl === '/api/telegram/send') {
         db.telegramConfig = {
           botToken: String(body.botToken || '').trim(),
@@ -922,7 +1041,6 @@
       throw new Error(`Noma'lum API yo'li: ${method} ${cleanUrl}`);
     }
 
-    // YAGONA MARKAZIY API FUNKSIYASI
     async function api(url, options = {}) {
       const method = (options.method || 'GET').toUpperCase();
       const parsedBody = options.body ? JSON.parse(options.body) : undefined;
@@ -952,7 +1070,8 @@
       studentPayFilter: 'all',
       mockDifficultyFilter: 'all',
       mockSearch: '',
-      leaderboardTestFilter: 'all'
+      leaderboardTestFilter: 'all',
+      loginSelectedRole: 'admin'
     };
 
     const ROLE_MENUS = {
@@ -998,6 +1117,37 @@
       parent: 'Ota-ona'
     };
 
+    const ROLE_CARDS_META = [
+      {
+        role: 'admin',
+        username: 'admin',
+        icon: '👑',
+        title: 'Administrator',
+        desc: 'To‘liq CRM, moliya, guruhlar va bot nazorati'
+      },
+      {
+        role: 'teacher',
+        username: 'teacher',
+        icon: '👨‍🏫',
+        title: 'O\'qituvchi',
+        desc: 'Davomat, mock testlar tuzish va KPI ulushi'
+      },
+      {
+        role: 'student',
+        username: 'student',
+        icon: '🎓',
+        title: 'O\'quvchi',
+        desc: 'Mock-Lab imtihonlar, QR ID va sertifikatlar'
+      },
+      {
+        role: 'parent',
+        username: 'parent',
+        icon: '👨‍👩‍👧',
+        title: 'Ota-ona',
+        desc: 'Farzand davomati, natijalari va to‘lov cheklari'
+      }
+    ];
+
     function formatSom(num) {
       return Number(num || 0).toLocaleString('uz-UZ') + ' so\'m';
     }
@@ -1007,14 +1157,73 @@
       if (existing) existing.remove();
       const el = document.createElement('div');
       el.id = 'edu-toast';
-      el.className = `fixed bottom-5 right-5 z-[10000] px-5 py-3.5 rounded-xl shadow-2xl text-sm font-semibold text-white transition-all ${
-        isError ? 'bg-rose-600' : 'bg-indigo-600'
+      el.className = `toast-enter fixed bottom-5 right-5 z-[10000] max-w-sm overflow-hidden rounded-2xl shadow-2xl text-sm font-semibold text-white border ${
+        isError ? 'bg-rose-600 border-rose-500' : 'bg-slate-900 border-indigo-500/40'
       }`;
-      el.textContent = msg;
+      el.innerHTML = `
+        <div class="px-4 py-3.5 flex items-center gap-2.5">
+          <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold ${
+            isError ? 'bg-white/20 text-white' : 'bg-indigo-600 text-white'
+          }">${isError ? '!' : '✓'}</span>
+          <span class="leading-snug">${msg}</span>
+        </div>
+        <div class="h-1 w-full bg-white/15">
+          <div class="toast-progress-bar h-full ${isError ? 'bg-rose-200' : 'bg-indigo-400'}"></div>
+        </div>
+      `;
       document.body.appendChild(el);
       setTimeout(() => {
         if (el.parentNode) el.remove();
       }, 3600);
+    }
+
+    function closeModal() {
+      clearExamTimer();
+      const modalRoot = document.getElementById('modal-root');
+      if (modalRoot) modalRoot.innerHTML = '';
+    }
+
+    // Esc tugmasi va tashqi fonni bosganda modalni yopish
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modalRoot = document.getElementById('modal-root');
+        if (modalRoot && modalRoot.innerHTML.trim() !== '') {
+          closeModal();
+        }
+      }
+    });
+
+    document.getElementById('modal-root').addEventListener('click', (e) => {
+      if (e.target.classList.contains('modal-backdrop')) {
+        closeModal();
+      }
+    });
+
+    // Jonli raqamlar (Count-up) animatsiyasi
+    function animateCountUps(rootEl) {
+      if (!rootEl) return;
+      rootEl.querySelectorAll('[data-countup]').forEach((el) => {
+        const target = Number(el.dataset.countup || 0);
+        const formatType = el.dataset.format || 'int';
+        const suffix = el.dataset.suffix || '';
+        const duration = 550;
+        const startTime = performance.now();
+
+        function step(now) {
+          const progress = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - progress, 3);
+          const current = Math.round(target * eased);
+          if (formatType === 'som') {
+            el.textContent = formatSom(current);
+          } else {
+            el.textContent = current.toLocaleString('uz-UZ') + suffix;
+          }
+          if (progress < 1) {
+            requestAnimationFrame(step);
+          }
+        }
+        requestAnimationFrame(step);
+      });
     }
 
     // Inline SVG QR kod generatori
@@ -1093,6 +1302,13 @@
     }
 
     async function handleLogin(role, username, password) {
+      const submitBtn = document.getElementById('login-submit-btn');
+      const cardEl = document.getElementById('login-card');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2 align-middle"></span> Kirilmoqda...`;
+      }
+      await new Promise((r) => setTimeout(r, 260));
       try {
         const { user } = await api('/api/login', {
           method: 'POST',
@@ -1103,6 +1319,15 @@
         localStorage.setItem(SESSION_USER_KEY, JSON.stringify(user));
         await loadState();
       } catch (err) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Tizimga kirish';
+        }
+        if (cardEl) {
+          cardEl.classList.remove('animate-shake');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('animate-shake');
+        }
         showToast(err.message, true);
       }
     }
@@ -1141,65 +1366,167 @@
       }
     }
 
-    // ==================== 1. LOGIN SCREEN ====================
+    // ==================== 1. INTERACTIVE LOGIN SCREEN ====================
     function renderLogin() {
+      const previewDb = readLocalDb();
+      const activeRoleMeta = ROLE_CARDS_META.find((r) => r.role === state.loginSelectedRole) || ROLE_CARDS_META[0];
       const root = document.getElementById('app');
-      root.className = 'min-h-screen login-geometric-bg flex items-center justify-center p-4';
+      root.className = 'min-h-screen login-geometric-bg flex items-center justify-center p-4 sm:p-6';
+
       root.innerHTML = `
-        <div class="w-full max-w-md bg-white/95 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-          <div class="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-7 text-white text-center">
-            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-2xl mb-3">◈</div>
-            <h1 class="text-2xl font-extrabold tracking-wider">EDUCONTROL</h1>
-            <p class="text-indigo-200 text-xs mt-1">O'quv markazi CRM, ERP va Mock-Lab tizimi</p>
-          </div>
-          <form id="login-form" class="p-7 space-y-4">
+        <!-- Ambient Floating Orbs -->
+        <div class="pointer-events-none fixed -top-24 -left-24 w-80 h-80 rounded-full bg-indigo-600/20 blur-3xl animate-float-slow"></div>
+        <div class="pointer-events-none fixed -bottom-28 -right-20 w-96 h-96 rounded-full bg-sky-500/15 blur-3xl animate-float-delayed"></div>
+
+        <div id="login-card" class="animate-page-enter relative z-10 w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-slate-900/75 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/10 overflow-hidden">
+          <!-- Left Panel: Brand + Interactive Role Cards -->
+          <div class="lg:col-span-6 p-6 sm:p-8 bg-gradient-to-br from-indigo-950/90 via-slate-900/95 to-slate-950 text-white flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
             <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Tizimdagi rolingiz</label>
-              <select id="login-role" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-600">
-                <option value="admin">Administrator</option>
-                <option value="teacher">O'qituvchi</option>
-                <option value="student">O'quvchi</option>
-                <option value="parent">Ota-ona</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Login</label>
-              <input id="login-username" type="text" value="admin" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Parol</label>
-              <input id="login-password" type="password" value="123" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600" />
-            </div>
-            <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition">
-              Tizimga kirish
-            </button>
-            <div class="pt-3 border-t border-slate-100">
-              <p class="text-[11px] text-slate-400 text-center mb-2">Tezkor demo kirish (parol: 123):</p>
-              <div class="grid grid-cols-2 gap-2">
-                <button type="button" data-demo="admin:admin" class="demo-btn text-xs py-2 px-3 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold border border-slate-200 transition">👑 Admin</button>
-                <button type="button" data-demo="teacher:teacher" class="demo-btn text-xs py-2 px-3 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold border border-slate-200 transition">👨‍🏫 O'qituvchi</button>
-                <button type="button" data-demo="student:student" class="demo-btn text-xs py-2 px-3 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold border border-slate-200 transition">🎓 O'quvchi</button>
-                <button type="button" data-demo="parent:parent" class="demo-btn text-xs py-2 px-3 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-700 font-semibold border border-slate-200 transition">👨‍👩‍👧 Ota-ona</button>
+              <div class="flex items-center justify-between gap-2 mb-6">
+                <div class="flex items-center gap-3">
+                  <div class="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center text-2xl shadow-inner">◈</div>
+                  <div>
+                    <h1 class="text-xl font-extrabold tracking-wider">EDUCONTROL</h1>
+                    <p class="text-indigo-300 text-[11px]">CRM, ERP va Mock-Lab Platforma</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                  Online
+                </span>
+              </div>
+
+              <div class="mb-5">
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-300 mb-2.5">1. Tizimdagi rolingizni tanlang</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${ROLE_CARDS_META.map((item) => {
+                    const isSelected = item.role === state.loginSelectedRole;
+                    return `
+                      <button type="button" data-select-role="${item.role}" data-default-user="${item.username}" class="role-card-btn edu-btn text-left p-3 rounded-2xl border transition-all ${
+                        isSelected
+                          ? 'bg-indigo-600/30 border-indigo-400 shadow-lg shadow-indigo-950/50 ring-1 ring-indigo-400/60'
+                          : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'
+                      }">
+                        <div class="flex items-center justify-between mb-1">
+                          <span class="text-lg">${item.icon}</span>
+                          <span class="text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                            isSelected ? 'bg-indigo-500 text-white font-bold' : 'bg-white/10 text-slate-300'
+                          }">${item.username}</span>
+                        </div>
+                        <div class="font-bold text-sm text-white">${item.title}</div>
+                        <div class="text-[11px] text-slate-300/80 leading-snug mt-0.5">${item.desc}</div>
+                      </button>`;
+                  }).join('')}
+                </div>
               </div>
             </div>
-          </form>
+
+            <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <span>🏫 ${previewDb.groups.length} ta guruh • 🎓 ${previewDb.users.filter((u) => u.role === 'student').length} o‘quvchi</span>
+              <span>📝 ${previewDb.tests.length} ta Mock-Lab test</span>
+            </div>
+          </div>
+
+          <!-- Right Panel: Interactive Login Form -->
+          <div class="lg:col-span-6 p-6 sm:p-8 bg-white flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-5">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100">
+                    ${activeRoleMeta.icon} ${activeRoleMeta.title} kabineti
+                  </span>
+                  <h2 class="text-2xl font-extrabold text-slate-900 mt-2">Xush kelibsiz!</h2>
+                  <p class="text-xs text-slate-500 mt-0.5">Ma'lumotlarni tasdiqlang yoki tezkor kirishdan foydalaning</p>
+                </div>
+              </div>
+
+              <form id="login-form" class="space-y-4">
+                <div>
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Login</label>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">👤</span>
+                    <input id="login-username" type="text" value="${activeRoleMeta.username}" required class="w-full rounded-xl border border-slate-300 pl-10 pr-3.5 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition" />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Parol</label>
+                    <span class="text-[11px] text-slate-400">Demo parol: <b class="text-slate-600">123</b></span>
+                  </div>
+                  <div class="relative">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔒</span>
+                    <input id="login-password" type="password" value="123" required class="w-full rounded-xl border border-slate-300 pl-10 pr-16 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition" />
+                    <button type="button" id="toggle-pass-btn" class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-indigo-600 hover:bg-slate-100 transition">
+                      Ko'rish
+                    </button>
+                  </div>
+                </div>
+
+                <button id="login-submit-btn" type="submit" class="edu-btn w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl shadow-lg shadow-indigo-600/25 transition">
+                  Tizimga kirish →
+                </button>
+              </form>
+            </div>
+
+            <div class="pt-5 mt-6 border-t border-slate-100">
+              <div class="text-[11px] font-semibold text-slate-400 mb-2.5 flex items-center justify-between">
+                <span>⚡ 1 bosishda demo kirish:</span>
+                <span class="text-indigo-600">Parolsiz sinov</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                ${ROLE_CARDS_META.map(
+                  (item) => `
+                  <button type="button" data-demo="${item.role}:${item.username}" class="demo-btn edu-btn text-xs py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-indigo-600 text-slate-700 hover:text-white font-bold border border-slate-200 hover:border-indigo-600 transition">
+                    ${item.icon} ${item.title.split("'")[0]}
+                  </button>`
+                ).join('')}
+              </div>
+            </div>
+          </div>
         </div>
       `;
 
-      const roleSelect = document.getElementById('login-role');
+      // Sichqoncha harakatini kuzatuvchi spotlight
+      root.onmousemove = (e) => {
+        const rect = root.getBoundingClientRect();
+        const x = ((e.clientX - rect.left) / rect.width) * 100;
+        const y = ((e.clientY - rect.top) / rect.height) * 100;
+        root.style.setProperty('--mx', `${x.toFixed(1)}%`);
+        root.style.setProperty('--my', `${y.toFixed(1)}%`);
+      };
+
       const userInput = document.getElementById('login-username');
-      roleSelect.addEventListener('change', () => {
-        userInput.value = roleSelect.value;
+      const passInput = document.getElementById('login-password');
+      const togglePassBtn = document.getElementById('toggle-pass-btn');
+
+      togglePassBtn.addEventListener('click', () => {
+        const isHidden = passInput.type === 'password';
+        passInput.type = isHidden ? 'text' : 'password';
+        togglePassBtn.textContent = isHidden ? 'Yashirish' : 'Ko\'rish';
+      });
+
+      document.querySelectorAll('.role-card-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.loginSelectedRole = btn.dataset.selectRole;
+          renderLogin();
+          const restoredInput = document.getElementById('login-username');
+          if (restoredInput) {
+            restoredInput.classList.add('animate-input-pulse');
+            restoredInput.focus();
+          }
+        });
       });
 
       document.getElementById('login-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        handleLogin(roleSelect.value, userInput.value, document.getElementById('login-password').value);
+        handleLogin(state.loginSelectedRole, userInput.value, passInput.value);
       });
 
       document.querySelectorAll('.demo-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const [r, u] = btn.dataset.demo.split(':');
+          state.loginSelectedRole = r;
           handleLogin(r, u, '123');
         });
       });
@@ -1214,19 +1541,20 @@
 
       const menu = ROLE_MENUS[state.user.role] || [];
       const root = document.getElementById('app');
+      root.onmousemove = null;
       root.className = 'min-h-screen app-grid-bg flex flex-col md:flex-row';
 
       root.innerHTML = `
         <aside class="w-full md:w-64 bg-[#0f172a] text-slate-100 flex flex-col shrink-0 shadow-xl">
           <div class="p-5 border-b border-slate-800 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-lg bg-[#4f46e5] flex items-center justify-center font-bold text-lg text-white">◈</div>
+              <div class="w-9 h-9 rounded-lg bg-[#4f46e5] flex items-center justify-center font-bold text-lg text-white shadow-md shadow-indigo-600/30">◈</div>
               <div>
                 <div class="font-extrabold tracking-wider text-base text-white">EDUCONTROL</div>
                 <div class="text-[11px] text-indigo-300">${ROLE_LABELS[state.user.role]}</div>
               </div>
             </div>
-            <button id="mobile-nav-toggle" class="md:hidden px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-white">
+            <button id="mobile-nav-toggle" class="edu-btn md:hidden px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-white">
               ${state.mobileMenuOpen ? '✕ Yopish' : '☰ Menyu'}
             </button>
           </div>
@@ -1234,10 +1562,10 @@
             ${menu
               .map(
                 (item) => `
-              <button data-tab="${item.id}" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+              <button data-tab="${item.id}" class="nav-btn edu-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   state.activeTab === item.id
-                    ? 'bg-[#4f46e5] text-white shadow-md'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-[#4f46e5] text-white shadow-md translate-x-0.5'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white hover:translate-x-0.5'
                 }">
                 <span>${item.icon}</span>
                 <span class="truncate">${item.label}</span>
@@ -1253,13 +1581,13 @@
             </div>
             <div class="text-xs font-semibold text-white truncate">${state.user.name}</div>
             <div class="text-[11px] text-slate-400 mb-3">${ROLE_LABELS[state.user.role]}</div>
-            <button id="logout-btn" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-semibold text-slate-200 hover:text-white transition">
+            <button id="logout-btn" class="edu-btn w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-semibold text-slate-200 hover:text-white transition">
               Chiqish
             </button>
           </div>
         </aside>
         <main class="flex-1 p-4 md:p-8 overflow-y-auto">
-          <div class="max-w-7xl mx-auto" id="main-content"></div>
+          <div class="max-w-7xl mx-auto animate-page-enter" id="main-content"></div>
         </main>
       `;
 
@@ -1335,6 +1663,8 @@
         default:
           renderAdminDashboard(main);
       }
+
+      animateCountUps(main);
     }
 
     // ==================== 2. ADMIN DASHBOARD ====================
@@ -1353,44 +1683,44 @@
             <p class="text-sm text-slate-500">EDUCONTROL markazining real vaqtdagi asosiy ko'rsatkichlari</p>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
-            <button id="export-db-btn" class="px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold shadow-sm transition">
+            <button id="export-db-btn" class="edu-btn px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold shadow-sm transition">
               ⬇ db.json eksport
             </button>
-            <button id="reset-db-btn" class="px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold shadow-sm transition">
+            <button id="reset-db-btn" class="edu-btn px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold shadow-sm transition">
               ↻ Demo bazani tiklash
             </button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
             <div class="text-xs font-semibold text-slate-400 uppercase">Faol O'quvchilar</div>
-            <div class="text-2xl font-extrabold text-slate-900 mt-1">${students.length} nafar</div>
+            <div data-countup="${students.length}" data-suffix=" nafar" class="text-2xl font-extrabold text-slate-900 mt-1">${students.length} nafar</div>
             <div class="text-xs mt-1.5 flex items-center gap-2">
               <span class="text-emerald-600 font-semibold">To'lagan: ${paidCount}</span>
               <span class="text-slate-300">•</span>
               <span class="text-rose-600 font-semibold">Qarzdor: ${debtorCount}</span>
             </div>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
             <div class="text-xs font-semibold text-slate-400 uppercase">Faol Lidlar</div>
-            <div class="text-2xl font-extrabold text-indigo-600 mt-1">${state.data.leads.length} ta</div>
+            <div data-countup="${state.data.leads.length}" data-suffix=" ta" class="text-2xl font-extrabold text-indigo-600 mt-1">${state.data.leads.length} ta</div>
             <div class="text-xs text-slate-500 mt-1.5">Guruhga qo'shilgan: ${state.data.leads.filter((l) => l.stage === 'enrolled').length} ta</div>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
             <div class="text-xs font-semibold text-slate-400 uppercase">Umumiy Tushum</div>
-            <div class="text-2xl font-extrabold text-emerald-600 mt-1">${formatSom(totalRevenue)}</div>
+            <div data-countup="${totalRevenue}" data-format="som" class="text-2xl font-extrabold text-emerald-600 mt-1">${formatSom(totalRevenue)}</div>
             <div class="text-xs text-slate-500 mt-1.5">Xarajatlar: ${formatSom(totalExpenses)}</div>
           </div>
-          <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
             <div class="text-xs font-semibold text-slate-400 uppercase">Sof Foyda (P&L)</div>
-            <div class="text-2xl font-extrabold ${netProfit >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${formatSom(netProfit)}</div>
+            <div data-countup="${netProfit}" data-format="som" class="text-2xl font-extrabold ${netProfit >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${formatSom(netProfit)}</div>
             <div class="text-xs text-indigo-600 mt-1.5">Mock testlar: ${state.data.tests.length} ta</div>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-4">So'nggi Davomat Qaydlari</h3>
             <div class="space-y-2.5">
               ${
@@ -1399,7 +1729,7 @@
                       .slice(0, 6)
                       .map(
                         (a) => `
-                      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/40 border border-slate-100 transition">
                         <div>
                           <div class="font-semibold text-sm text-slate-800">${a.studentName}</div>
                           <div class="text-xs text-slate-500">${a.groupName} • ${a.date} ${a.time}${a.reason ? ` • Izoh: ${a.reason}` : ''}</div>
@@ -1420,7 +1750,7 @@
               }
             </div>
           </div>
-          <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-4">So'nggi To'lovlar</h3>
             <div class="space-y-2.5">
               ${
@@ -1429,7 +1759,7 @@
                       .slice(0, 6)
                       .map(
                         (p) => `
-                      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+                      <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-emerald-50/40 border border-slate-100 transition">
                         <div>
                           <div class="font-semibold text-sm text-slate-800">${p.studentName}</div>
                           <div class="text-xs text-slate-500">${p.receiptNo} • ${p.method} • ${p.date}</div>
@@ -1461,27 +1791,27 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-          <form id="add-teacher-form" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+          <form id="add-teacher-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
             <h3 class="font-bold text-slate-900">👨‍🏫 Yangi O'qituvchi Qo'shish</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input id="tch-name" placeholder="F.I.Sh *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
-              <input id="tch-subject" placeholder="Fan nomi (masalan: IELTS) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
-              <input id="tch-username" placeholder="Login *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
-              <input id="tch-password" value="123" placeholder="Parol *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+              <input id="tch-name" placeholder="F.I.Sh *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
+              <input id="tch-subject" placeholder="Fan nomi (masalan: IELTS) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
+              <input id="tch-username" placeholder="Login *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
+              <input id="tch-password" value="123" placeholder="Parol *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
               <div class="sm:col-span-2">
                 <label class="block text-[11px] font-semibold text-slate-500 mb-1">KPI foiz ulushi (%)</label>
-                <input id="tch-share" type="number" min="5" max="95" value="40" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+                <input id="tch-share" type="number" min="5" max="95" value="40" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none" />
               </div>
             </div>
-            <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow transition">
+            <button type="submit" class="edu-btn w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow transition">
               + O'qituvchini qo'shish
             </button>
           </form>
 
-          <form id="add-group-form" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
+          <form id="add-group-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3.5">
             <h3 class="font-bold text-slate-900">🏫 Yangi Guruh Yaratish</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <input id="grp-name" placeholder="Guruh nomi (masalan: IELTS Pro) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
+              <input id="grp-name" placeholder="Guruh nomi (masalan: IELTS Pro) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
               <select id="grp-teacher" class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl">
                 ${teachers.map((t) => `<option value="${t.id}">${t.name} (${t.subject || ''})</option>`).join('')}
               </select>
@@ -1490,7 +1820,7 @@
               <input id="grp-time" value="14:00 - 16:00" placeholder="Vaqt (14:00 - 16:00) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
               <input id="grp-room" value="1-xona" placeholder="Xona (1-xona) *" required class="px-3.5 py-2 text-sm border border-slate-200 rounded-xl" />
             </div>
-            <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow transition">
+            <button type="submit" class="edu-btn w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow transition">
               + Guruhni yaratish
             </button>
           </form>
@@ -1516,15 +1846,15 @@
                 .map((g) => {
                   const t = teachers.find((x) => x.id === g.teacherId);
                   return `
-                  <tr>
+                  <tr class="hover:bg-slate-50/80 transition">
                     <td class="p-4 font-bold text-slate-900">${g.name}</td>
                     <td class="p-4 text-slate-700">${t ? t.name : 'Belgilanmagan'}</td>
                     <td class="p-4 font-bold text-emerald-600">${formatSom(g.monthlyFee)}</td>
                     <td class="p-4 text-xs text-slate-600">${g.days} • <b>${g.time}</b></td>
                     <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${g.room}</span></td>
                     <td class="p-4 text-right space-x-1">
-                      <button data-edit-grp="${g.id}" class="edit-grp-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs font-semibold">Tahrirlash</button>
-                      <button data-del-grp="${g.id}" class="del-grp-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                      <button data-edit-grp="${g.id}" class="edit-grp-btn edu-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs font-semibold">Tahrirlash</button>
+                      <button data-del-grp="${g.id}" class="del-grp-btn edu-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                     </td>
                   </tr>`;
                 })
@@ -1551,13 +1881,13 @@
               ${teachers
                 .map(
                   (t) => `
-                <tr>
+                <tr class="hover:bg-slate-50/80 transition">
                   <td class="p-4 font-bold text-slate-900">${t.name}</td>
                   <td class="p-4 text-indigo-600 font-medium">${t.subject || '-'}</td>
                   <td class="p-4 font-mono text-xs">${t.username}</td>
                   <td class="p-4 font-bold">${t.sharePercent || 40}%</td>
                   <td class="p-4 text-right">
-                    <button data-del-tch="${t.id}" class="del-tch-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                    <button data-del-tch="${t.id}" class="del-tch-btn edu-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                   </td>
                 </tr>`
                 )
@@ -1648,7 +1978,7 @@
           <div class="modal-panel max-w-md p-6">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
               <h3 class="text-lg font-bold text-slate-900">Guruhni Tahrirlash</h3>
-              <button id="close-eg-modal" class="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+              <button id="close-eg-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
             </div>
             <form id="edit-group-form" class="space-y-3">
               <input id="eg-name" value="${group.name}" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
@@ -1660,15 +1990,15 @@
               <input id="eg-time" value="${group.time}" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
               <input id="eg-room" value="${group.room}" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
               <div class="flex justify-end gap-2 pt-2">
-                <button type="button" id="cancel-eg-btn" class="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">Saqlash</button>
+                <button type="button" id="cancel-eg-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">Saqlash</button>
               </div>
             </form>
           </div>
         </div>
       `;
-      document.getElementById('close-eg-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
-      document.getElementById('cancel-eg-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-eg-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-eg-btn').addEventListener('click', closeModal);
       document.getElementById('edit-group-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -1683,7 +2013,7 @@
               room: document.getElementById('eg-room').value
             })
           });
-          modalRoot.innerHTML = '';
+          closeModal();
           showToast('Guruh yangilandi');
           await loadState();
         } catch (err) {
@@ -1711,7 +2041,7 @@
             <input id="lead-name" placeholder="Ism familiya" required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
             <input id="lead-phone" placeholder="+998 90 ..." required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
             <input id="lead-course" placeholder="Kurs nomi" required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
-            <button type="submit" class="px-4 py-1.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">+ Lid qo'shish</button>
+            <button type="submit" class="edu-btn px-4 py-1.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">+ Lid qo'shish</button>
           </form>
         </div>
 
@@ -1729,7 +2059,7 @@
                   ${items
                     .map(
                       (lead) => `
-                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                    <div class="edu-card p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                       <div class="flex items-start justify-between gap-2">
                         <div>
                           <div class="font-bold text-sm text-slate-900">${lead.name}</div>
@@ -1743,7 +2073,7 @@
                         </select>
                         ${
                           lead.stage !== 'enrolled'
-                            ? `<button data-convert-id="${lead.id}" class="convert-lead-btn px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700">Guruhga o'tkazish</button>`
+                            ? `<button data-convert-id="${lead.id}" class="convert-lead-btn edu-btn px-2.5 py-1 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700">Guruhga o'tkazish</button>`
                             : ''
                         }
                       </div>
@@ -1817,7 +2147,7 @@
           <div class="modal-panel max-w-md p-6">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
               <h3 class="text-lg font-bold text-slate-900">Guruhga o'tkazish</h3>
-              <button id="close-conv-modal" class="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+              <button id="close-conv-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
             </div>
             <form id="convert-lead-form" class="space-y-4">
               <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-sm">
@@ -1831,15 +2161,15 @@
                 </select>
               </div>
               <div class="flex justify-end gap-2">
-                <button type="button" id="cancel-conv-btn" class="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">O'quvchiga aylantirish</button>
+                <button type="button" id="cancel-conv-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl">O'quvchiga aylantirish</button>
               </div>
             </form>
           </div>
         </div>
       `;
-      document.getElementById('close-conv-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
-      document.getElementById('cancel-conv-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-conv-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-conv-btn').addEventListener('click', closeModal);
       document.getElementById('convert-lead-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -1847,7 +2177,7 @@
             method: 'POST',
             body: JSON.stringify({ groupId: document.getElementById('conv-group').value })
           });
-          modalRoot.innerHTML = '';
+          closeModal();
           showToast('Lid o\'quvchilar ro\'yxatiga o\'tkazildi!');
           await loadState();
         } catch (err) {
@@ -1879,17 +2209,17 @@
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <form id="add-student-form" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <form id="add-student-form" class="edu-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
             <h3 class="font-bold text-slate-900">Yangi O'quvchi Qo'shish</h3>
             <input id="st-name" placeholder="F.I.Sh *" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
             <input id="st-phone" placeholder="Telefon (+998...) *" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
             <select id="st-group" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
               ${groups.map((g) => `<option value="${g.id}">${g.name} (${formatSom(g.monthlyFee)})</option>`).join('')}
             </select>
-            <button type="submit" class="w-full py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Saqlash</button>
+            <button type="submit" class="edu-btn w-full py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Saqlash</button>
           </form>
 
-          <form id="add-payment-form" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 lg:col-span-2">
+          <form id="add-payment-form" class="edu-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3 lg:col-span-2">
             <h3 class="font-bold text-slate-900">To'lov Qabul Qilish va Chek Chiqarish</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <select id="pay-student" class="px-3 py-2 text-sm border border-slate-200 rounded-xl">
@@ -1903,7 +2233,7 @@
                 <option value="Uzcard / Humo">Uzcard / Humo</option>
               </select>
             </div>
-            <button type="submit" class="px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700">To'lovni tasdiqlash va Chek ochish</button>
+            <button type="submit" class="edu-btn px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700">To'lovni tasdiqlash va Chek ochish</button>
           </form>
         </div>
 
@@ -1911,9 +2241,9 @@
           <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
             <input id="student-search-input" type="text" value="${state.studentSearch}" placeholder="🔍 Ism yoki telefon bo'yicha qidirish..." class="w-full sm:w-72 px-3.5 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />
             <div class="flex gap-1.5">
-              <button data-filter="all" class="pay-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">Hammasi (${students.length})</button>
-              <button data-filter="paid" class="pay-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'paid' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">To'langan</button>
-              <button data-filter="debt" class="pay-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'debt' ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">Qarzdor</button>
+              <button data-filter="all" class="pay-filter-btn edu-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">Hammasi (${students.length})</button>
+              <button data-filter="paid" class="pay-filter-btn edu-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'paid' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">To'langan</button>
+              <button data-filter="debt" class="pay-filter-btn edu-btn px-3 py-1.5 rounded-xl text-xs font-semibold ${state.studentPayFilter === 'debt' ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-700'}">Qarzdor</button>
             </div>
           </div>
           <div class="overflow-x-auto">
@@ -1936,7 +2266,7 @@
                         .map((st) => {
                           const fin = getStudentFinance(st);
                           return `
-                          <tr>
+                          <tr class="hover:bg-slate-50/80 transition">
                             <td class="p-4">
                               <div class="font-bold text-slate-900">${st.name}</div>
                               <div class="text-xs text-slate-500">${st.phone || '-'}</div>
@@ -1953,8 +2283,8 @@
                               }
                             </td>
                             <td class="p-4 text-right space-x-1">
-                              <button data-edit-st="${st.id}" class="edit-st-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs font-semibold">Tahrirlash</button>
-                              <button data-del-st="${st.id}" class="del-st-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                              <button data-edit-st="${st.id}" class="edit-st-btn edu-btn px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-700 text-xs font-semibold">Tahrirlash</button>
+                              <button data-del-st="${st.id}" class="del-st-btn edu-btn px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                             </td>
                           </tr>`;
                         })
@@ -1985,14 +2315,14 @@
               ${state.data.payments
                 .map(
                   (p) => `
-                <tr>
+                <tr class="hover:bg-slate-50/80 transition">
                   <td class="p-4 font-mono text-xs font-bold text-indigo-600">${p.receiptNo}</td>
                   <td class="p-4 font-semibold">${p.studentName}</td>
                   <td class="p-4 text-slate-500">${p.groupName}</td>
                   <td class="p-4 font-bold text-emerald-600">${formatSom(p.amount)}</td>
                   <td class="p-4">${p.method}</td>
                   <td class="p-4 text-right">
-                    <button data-receipt-id="${p.id}" class="open-receipt-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600">
+                    <button data-receipt-id="${p.id}" class="open-receipt-btn edu-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600">
                       Chek / QR Ruxsatnoma
                     </button>
                   </td>
@@ -2093,7 +2423,7 @@
           <div class="modal-panel max-w-md p-6">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
               <h3 class="text-lg font-bold text-slate-900">O'quvchini Tahrirlash</h3>
-              <button id="close-es-modal" class="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+              <button id="close-es-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
             </div>
             <form id="edit-student-form" class="space-y-3">
               <input id="es-name" value="${student.name}" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
@@ -2102,15 +2432,15 @@
                 ${state.data.groups.map((g) => `<option value="${g.id}" ${g.id === student.groupId ? 'selected' : ''}>${g.name}</option>`).join('')}
               </select>
               <div class="flex justify-end gap-2 pt-2">
-                <button type="button" id="cancel-es-btn" class="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">Saqlash</button>
+                <button type="button" id="cancel-es-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">Saqlash</button>
               </div>
             </form>
           </div>
         </div>
       `;
-      document.getElementById('close-es-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
-      document.getElementById('cancel-es-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-es-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-es-btn').addEventListener('click', closeModal);
       document.getElementById('edit-student-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -2122,7 +2452,7 @@
               groupId: document.getElementById('es-group').value
             })
           });
-          modalRoot.innerHTML = '';
+          closeModal();
           showToast('O\'quvchi ma\'lumotlari yangilandi');
           await loadState();
         } catch (err) {
@@ -2153,14 +2483,14 @@
               <div class="text-[11px] text-slate-400">Ushbu QR ruxsatnoma EDUCONTROL tizimida tasdiqlangan</div>
             </div>
             <div class="flex gap-3 mt-5">
-              <button id="print-receipt-btn" class="flex-1 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Chop etish / PDF</button>
-              <button id="close-receipt-btn" class="px-4 py-2.5 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Yopish</button>
+              <button id="print-receipt-btn" class="edu-btn flex-1 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Chop etish / PDF</button>
+              <button id="close-receipt-btn" class="edu-btn px-4 py-2.5 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Yopish</button>
             </div>
           </div>
         </div>
       `;
       document.getElementById('print-receipt-btn').addEventListener('click', () => window.print());
-      document.getElementById('close-receipt-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-receipt-btn').addEventListener('click', closeModal);
     }
 
     // ==================== 6. DAVOMAT NAZORATI ====================
@@ -2235,7 +2565,7 @@
                               : 'bg-rose-100 text-rose-700'
                             : 'bg-slate-100 text-slate-500';
                           return `
-                          <tr>
+                          <tr class="hover:bg-slate-50/80 transition">
                             <td class="p-3.5 font-semibold text-slate-900">${st.name}</td>
                             <td class="p-3.5 text-xs text-slate-500">${st.phone || '-'}</td>
                             <td class="p-3.5">
@@ -2246,10 +2576,10 @@
                             <td class="p-3.5 text-xs text-slate-600 max-w-[200px]">${rec?.reason ? rec.reason : '-'}</td>
                             <td class="p-3.5">
                               <div class="flex flex-wrap justify-end gap-1.5">
-                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Keldi" class="manual-att-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">Keldi</button>
-                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Kechikdi" class="manual-att-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white transition">Kechikdi</button>
-                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Kelmadi" class="manual-att-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Kelmadi</button>
-                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Sababli" class="manual-att-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition">Sababli</button>
+                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Keldi" class="manual-att-btn edu-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">Keldi</button>
+                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Kechikdi" class="manual-att-btn edu-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white transition">Kechikdi</button>
+                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Kelmadi" class="manual-att-btn edu-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Kelmadi</button>
+                                <button data-st-id="${st.id}" data-st-name="${st.name}" data-status="Sababli" class="manual-att-btn edu-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white transition">Sababli</button>
                               </div>
                             </td>
                           </tr>`;
@@ -2315,7 +2645,7 @@
           <div class="modal-panel max-w-md p-6">
             <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
               <h3 class="text-lg font-bold text-slate-900">Sababli izoh kiritish</h3>
-              <button id="close-sababli-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+              <button id="close-sababli-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
             </div>
             <form id="sababli-form" class="space-y-4">
               <div class="text-sm text-slate-600">
@@ -2326,16 +2656,16 @@
                 <textarea id="sababli-reason-input" rows="3" required placeholder="Masalan: Shifokor ko'rigida, oilaviy tadbir yoki ota-onasi ogohlantirdi..." class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-600"></textarea>
               </div>
               <div class="flex justify-end gap-2 pt-2">
-                <button type="button" id="cancel-sababli-btn" class="px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                <button type="submit" class="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow">Sababli deb saqlash</button>
+                <button type="button" id="cancel-sababli-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow">Sababli deb saqlash</button>
               </div>
             </form>
           </div>
         </div>
       `;
 
-      document.getElementById('close-sababli-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
-      document.getElementById('cancel-sababli-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-sababli-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-sababli-btn').addEventListener('click', closeModal);
       document.getElementById('sababli-reason-input').focus();
 
       document.getElementById('sababli-form').addEventListener('submit', async (e) => {
@@ -2352,7 +2682,7 @@
               date
             })
           });
-          modalRoot.innerHTML = '';
+          closeModal();
           showToast(`${studentName}: "Sababli" deb saqlandi`);
           await loadState();
         } catch (err) {
@@ -2385,7 +2715,7 @@
               const totalSalary = shareAmount + lessonPay + Number(t.bonus || 0);
 
               return `
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex items-center justify-between">
                   <div>
                     <h3 class="text-lg font-bold text-slate-900">${t.name}</h3>
@@ -2425,7 +2755,7 @@
                           <label class="block text-[11px] text-slate-500">Bonus (so'm)</label>
                           <input name="bonus" type="number" value="${t.bonus || 0}" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg" />
                         </div>
-                        <button type="submit" class="col-span-3 py-2 bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl transition">KPI parametrlarini yangilash</button>
+                        <button type="submit" class="edu-btn col-span-3 py-2 bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold rounded-xl transition">KPI parametrlarini yangilash</button>
                       </form>`
                     : ''
                 }
@@ -2474,7 +2804,7 @@
           <p class="text-sm text-slate-500">Tushum va xarajatlarni taqqoslash hamda sof foyda dinamikasi</p>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col justify-between">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col justify-between">
             <h3 class="font-bold text-slate-900 mb-5">Moliyaviy Ko'rsatkichlar Taqqoslamasi</h3>
             <div class="space-y-5">
               <div>
@@ -2483,7 +2813,7 @@
                   <span class="text-emerald-600">${formatSom(totalRevenue)}</span>
                 </div>
                 <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: ${revPct}%"></div>
+                  <div class="h-full bg-emerald-500 rounded-full transition-all duration-700" style="width: ${revPct}%"></div>
                 </div>
               </div>
               <div>
@@ -2492,7 +2822,7 @@
                   <span class="text-rose-600">${formatSom(totalExpenses)}</span>
                 </div>
                 <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: ${expPct}%"></div>
+                  <div class="h-full bg-rose-500 rounded-full transition-all duration-700" style="width: ${expPct}%"></div>
                 </div>
               </div>
               <div>
@@ -2501,13 +2831,13 @@
                   <span class="${netProfit >= 0 ? 'text-indigo-600' : 'text-rose-600'}">${formatSom(netProfit)}</span>
                 </div>
                 <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
-                  <div class="h-full bg-indigo-600 rounded-full transition-all duration-500" style="width: ${profitPct}%"></div>
+                  <div class="h-full bg-indigo-600 rounded-full transition-all duration-700" style="width: ${profitPct}%"></div>
                 </div>
               </div>
             </div>
           </div>
 
-          <form id="add-expense-form" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <form id="add-expense-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
             <h3 class="font-bold text-slate-900">Xarajat Qo'shish</h3>
             <select id="exp-category" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl">
               <option value="Ijara">Ijara</option>
@@ -2518,7 +2848,7 @@
             </select>
             <input id="exp-title" placeholder="Izoh (masalan: Ofis ijarasi)" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
             <input id="exp-amount" type="number" min="1000" placeholder="Summa (so'm)" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
-            <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl">Xarajatni kiritish</button>
+            <button type="submit" class="edu-btn w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold rounded-xl">Xarajatni kiritish</button>
           </form>
         </div>
 
@@ -2537,13 +2867,13 @@
               ${state.data.expenses
                 .map(
                   (e) => `
-                <tr>
+                <tr class="hover:bg-slate-50/80 transition">
                   <td class="p-4"><span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold">${e.category}</span></td>
                   <td class="p-4 font-medium">${e.title}</td>
                   <td class="p-4 text-slate-500">${e.date}</td>
                   <td class="p-4 font-bold text-rose-600">-${formatSom(e.amount)}</td>
                   <td class="p-4 text-right">
-                    <button data-del-exp="${e.id}" class="del-exp-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                    <button data-del-exp="${e.id}" class="del-exp-btn edu-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                   </td>
                 </tr>`
                 )
@@ -2612,7 +2942,7 @@
                 <select id="tt-group" class="px-3 py-2 text-sm border border-slate-200 rounded-xl">
                   ${state.data.groups.map((g) => `<option value="${g.id}">${g.name}</option>`).join('')}
                 </select>
-                <button type="submit" class="py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">+ Jadvalga qo'shish</button>
+                <button type="submit" class="edu-btn py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">+ Jadvalga qo'shish</button>
               </form>`
             : ''
         }
@@ -2621,7 +2951,7 @@
             .map((day) => {
               const slots = state.data.timetable.filter((t) => t.day === day);
               return `
-              <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+              <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <div class="font-bold text-slate-900 pb-2.5 mb-3 border-b border-slate-100 flex justify-between">
                   <span>${day}</span>
                   <span class="text-xs text-indigo-600">${slots.length} ta dars</span>
@@ -2632,14 +2962,14 @@
                       ? slots
                           .map(
                             (s) => `
-                        <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                        <div class="p-3 rounded-xl bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-100 transition">
                           <div class="flex justify-between items-center text-xs font-bold text-indigo-700">
                             <span>${s.time}</span>
                             <div class="flex items-center gap-1.5">
                               <span class="px-2 py-0.5 rounded bg-white text-slate-800 border border-slate-200">${s.room}</span>
                               ${
                                 state.user.role === 'admin'
-                                  ? `<button data-del-tt="${s.id}" class="del-tt-btn px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white">✕</button>`
+                                  ? `<button data-del-tt="${s.id}" class="del-tt-btn px-1.5 py-0.5 rounded bg-rose-100 text-rose-600 hover:bg-rose-600 hover:text-white transition">✕</button>`
                                   : ''
                               }
                             </div>
@@ -2703,7 +3033,7 @@
             <h2 class="text-2xl font-bold text-slate-900">Mock Testlar Bazasi</h2>
             <p class="text-sm text-slate-500">Darajali mock imtihonlar, javob izohlari va QR sertifikat mezonlarini boshqarish</p>
           </div>
-          <button id="open-create-test-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
+          <button id="open-create-test-btn" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
             + Yangi Mock Test tuzish
           </button>
         </div>
@@ -2721,7 +3051,7 @@
                     )
                   : 0;
               return `
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex justify-between items-start gap-2">
                   <div>
                     <div class="flex items-center gap-2 mb-1.5">
@@ -2731,7 +3061,7 @@
                     <h3 class="font-bold text-lg text-slate-900">${t.title}</h3>
                     <div class="text-xs text-indigo-600 font-semibold mt-0.5">${group.name} • ${t.questions.length} ta savol • ${t.durationMinutes} daqiqa</div>
                   </div>
-                  <button data-del-test="${t.id}" class="del-test-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                  <button data-del-test="${t.id}" class="del-test-btn edu-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
@@ -2762,7 +3092,7 @@
                                 <span class="font-bold text-emerald-600">${r.score}/${r.total} (${pct}%)</span>
                                 ${
                                   Array.isArray(r.answers)
-                                    ? `<button data-review-test="${t.id}" data-review-student="${r.studentId}" class="mgr-review-btn px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200">Tahlil</button>`
+                                    ? `<button data-review-test="${t.id}" data-review-student="${r.studentId}" class="mgr-review-btn edu-btn px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200">Tahlil</button>`
                                     : ''
                                 }
                               </div>
@@ -2816,7 +3146,7 @@
             <div class="modal-panel p-6 md:p-8">
               <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
                 <h3 class="text-xl font-bold text-slate-900">Yangi Mock Test Tuzish</h3>
-                <button id="close-test-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+                <button id="close-test-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
               </div>
               <form id="create-test-form" class="space-y-5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2880,12 +3210,12 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
-                  <button type="button" id="add-question-btn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl">
+                  <button type="button" id="add-question-btn" class="edu-btn px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl">
                     + Savol qo'shish
                   </button>
                   <div class="flex gap-2">
-                    <button type="button" id="cancel-test-btn" class="px-4 py-2.5 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                    <button type="submit" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">Testni saqlash</button>
+                    <button type="button" id="cancel-test-btn" class="edu-btn px-4 py-2.5 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                    <button type="submit" class="edu-btn px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">Testni saqlash</button>
                   </div>
                 </div>
               </form>
@@ -2893,8 +3223,8 @@
           </div>
         `;
 
-        document.getElementById('close-test-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
-        document.getElementById('cancel-test-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+        document.getElementById('close-test-modal').addEventListener('click', closeModal);
+        document.getElementById('cancel-test-btn').addEventListener('click', closeModal);
 
         document.getElementById('test-title-input').addEventListener('input', (e) => (draftTitle = e.target.value));
         document.getElementById('test-group-input').addEventListener('change', (e) => (draftGroupId = e.target.value));
@@ -2953,7 +3283,7 @@
                 questions: draftQuestions
               })
             });
-            modalRoot.innerHTML = '';
+            closeModal();
             showToast('Yangi Mock Test muvaffaqiyatli saqlandi!');
             await loadState();
           } catch (err) {
@@ -2987,7 +3317,6 @@
         });
       });
 
-      // Avval foiz/ball bo'yicha, teng bo'lsa eng tez ishlagan vaqti (soniya) bo'yicha saralash
       entries.sort((a, b) => {
         if (b.percentage !== a.percentage) return b.percentage - a.percentage;
         if (b.score !== a.score) return b.score - a.score;
@@ -3035,7 +3364,7 @@
                             : `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${idx + 1}</span>`;
                         const isMe = state.user && item.studentId === state.user.id;
                         return `
-                        <tr class="${isMe ? 'bg-indigo-50/60' : ''}">
+                        <tr class="${isMe ? 'bg-indigo-50/60' : 'hover:bg-slate-50/80'} transition">
                           <td class="p-4">${medal}</td>
                           <td class="p-4">
                             <div class="font-bold text-slate-900">${item.studentName} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white ml-1">Siz</span>' : ''}</div>
@@ -3083,7 +3412,7 @@
           <p class="text-sm text-slate-500">Ota-onalarga qo'lda yoki davomat asosida avtomatik yuborilgan xabarlar jurnali</p>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <form id="tg-send-form" class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <form id="tg-send-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
             <h3 class="font-bold text-slate-900">Xabarnoma Yuborish</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -3115,12 +3444,12 @@
               <label class="block text-xs font-semibold text-slate-500 mb-1">Xabar matni</label>
               <textarea id="tg-message" rows="3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">Hurmatli ota-ona! Farzandingiz ${students[0]?.name || ''} bugungi darsga kelmadi.</textarea>
             </div>
-            <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow">
+            <button type="submit" class="edu-btn w-full py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-xl shadow">
               ✈️ Telegram orqali yuborish
             </button>
           </form>
 
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
             <h3 class="font-bold text-slate-900 mb-4">Yuborilgan Xabarlar Tarixi (${state.data.telegramLogs.length})</h3>
             <div class="space-y-3 max-h-[380px] overflow-y-auto">
               ${state.data.telegramLogs
@@ -3190,7 +3519,7 @@
             <h2 class="text-2xl font-bold text-slate-900">Xush kelibsiz, ${state.user.name}!</h2>
             <p class="text-sm text-slate-500">Guruhlaringiz, davomat belgilash va mock test boshqaruvi</p>
           </div>
-          <button id="teacher-att-shortcut" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
+          <button id="teacher-att-shortcut" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
             📋 Davomat Nazoratini Ochish
           </button>
         </div>
@@ -3199,7 +3528,7 @@
             .map((g) => {
               const count = state.data.users.filter((u) => u.role === 'student' && u.groupId === g.id).length;
               return `
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+              <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
                 <div class="flex justify-between items-center">
                   <h3 class="font-bold text-lg text-slate-900">${g.name}</h3>
                   <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${g.room}</span>
@@ -3223,7 +3552,6 @@
       const group = state.data.groups.find((g) => g.id === student.groupId) || { name: 'Guruh biriktirilmagan', time: '-' };
       const myAttendance = state.data.attendanceRecords.filter((a) => a.studentId === student.id);
 
-      // O'quvchi olgan sertifikatlar
       const myCerts = [];
       state.data.tests.forEach((t) => {
         const res = (t.results || []).find((r) => r.studentId === student.id && r.certNo);
@@ -3236,12 +3564,12 @@
             <h2 class="text-2xl font-bold text-slate-900">Salom, ${student.name}!</h2>
             <p class="text-sm text-slate-500">Shaxsiy kabinet, ID ruxsatnoma, QR sertifikatlar va davomat tarixi</p>
           </div>
-          <button id="go-tests-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
+          <button id="go-tests-btn" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
             ✍️ Mock-Lab Testlarga O'tish
           </button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center text-center">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center text-center">
             <div class="text-xs font-bold uppercase text-indigo-600 mb-3">O'quvchi ID Ruxsatnomasi</div>
             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 mb-3">
               ${generateQrSvg(`${student.id}|${student.name}|${group.name}`, 128)}
@@ -3249,7 +3577,7 @@
             <div class="font-bold text-slate-900">${student.name}</div>
             <div class="text-xs text-slate-500">${group.name}</div>
           </div>
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm md:col-span-2 space-y-4">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm md:col-span-2 space-y-4">
             <h3 class="font-bold text-slate-900">Mening Ma'lumotlarim</h3>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div class="p-3.5 rounded-xl bg-slate-50">
@@ -3276,7 +3604,7 @@
                       ${myCerts
                         .map(
                           (item) => `
-                        <button data-open-cert-test="${item.test.id}" class="profile-cert-btn px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 transition">
+                        <button data-open-cert-test="${item.test.id}" class="profile-cert-btn edu-btn px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 transition">
                           🎓 ${item.test.title} (${item.result.percentage}%) — Ochish
                         </button>`
                         )
@@ -3348,7 +3676,7 @@
             <h2 class="text-2xl font-bold text-slate-900">Mock-Lab Imtihon Katalogi</h2>
             <p class="text-sm text-slate-500">Jonli taymer, savollar xaritasi, xatolar tahlili va QR sertifikatli mock testlar</p>
           </div>
-          <button id="go-lb-btn" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+          <button id="go-lb-btn" class="edu-btn px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
             🏆 Top Reytingni Ko'rish
           </button>
         </div>
@@ -3359,7 +3687,7 @@
             ${['all', 'Beginner', 'Intermediate', 'Pro']
               .map(
                 (lvl) => `
-              <button data-diff="${lvl}" class="mock-diff-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+              <button data-diff="${lvl}" class="mock-diff-btn edu-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   state.mockDifficultyFilter === lvl
                     ? 'bg-indigo-600 text-white'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -3383,7 +3711,7 @@
                     const group = state.data.groups.find((g) => g.id === t.groupId);
 
                     return `
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                    <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
                       <div class="space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
                           <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${getDifficultyBadgeClass(level)}">${level}</span>
@@ -3412,18 +3740,18 @@
                       </div>
 
                       <div class="pt-2 space-y-2">
-                        <button data-take-test="${t.id}" class="take-test-btn w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                        <button data-take-test="${t.id}" class="take-test-btn edu-btn w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
                           ${prev ? '↻ Qayta mock topshirish' : '▶ Mock testni boshlash'}
                         </button>
                         ${
                           prev
                             ? `<div class="grid grid-cols-${prev.certNo ? '2' : '1'} gap-2">
-                                <button data-review-test="${t.id}" class="open-review-btn py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition">
+                                <button data-review-test="${t.id}" class="open-review-btn edu-btn py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition">
                                   📊 Xatolar tahlili
                                 </button>
                                 ${
                                   prev.certNo
-                                    ? `<button data-cert-test="${t.id}" class="open-cert-btn py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                                    ? `<button data-cert-test="${t.id}" class="open-cert-btn edu-btn py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
                                         🎓 QR Sertifikat
                                       </button>`
                                     : ''
@@ -3537,7 +3865,7 @@
               timeSpentSeconds
             })
           });
-          modalRoot.innerHTML = '';
+          closeModal();
           showToast(
             isAutoTimeout
               ? `Vaqt tugadi! Natija avtomatik saqlandi: ${result.score}/${result.total} (${result.percentage}%)`
@@ -3554,14 +3882,14 @@
       function renderExamUI() {
         const q = test.questions[examState.currentIdx];
         const answeredCount = examState.answers.filter((a) => a !== null).length;
+        const progressPct = Math.round((answeredCount / (test.questions.length || 1)) * 100);
         const timerUrgent = examState.remainingSeconds <= 30;
         const timerWarn = examState.remainingSeconds <= 90 && !timerUrgent;
 
         modalRoot.innerHTML = `
           <div class="modal-backdrop">
             <div class="modal-panel modal-panel-wide p-5 md:p-7">
-              <!-- Top Sticky Exam Header -->
-              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-3 border-b border-slate-200">
                 <div>
                   <div class="flex items-center gap-2">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getDifficultyBadgeClass(test.difficulty || 'Intermediate')}">${test.difficulty || 'Intermediate'}</span>
@@ -3571,7 +3899,7 @@
                 </div>
 
                 <div class="flex items-center gap-3">
-                  <div id="exam-timer-box" class="px-4 py-2 rounded-xl font-mono text-base font-extrabold border ${
+                  <div id="exam-timer-box" class="px-4 py-2 rounded-xl font-mono text-base font-extrabold border transition-colors ${
                     timerUrgent
                       ? 'bg-rose-600 text-white border-rose-700 animate-pulse'
                       : timerWarn
@@ -3580,20 +3908,23 @@
                   }">
                     ⏱ <span id="exam-timer-text">${formatDuration(examState.remainingSeconds)}</span>
                   </div>
-                  <button id="close-take-test" title="Chiqish" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+                  <button id="close-take-test" title="Chiqish" class="edu-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
                 </div>
               </div>
 
-              <!-- Split Screen Body: Savol + Savollar Navigatori Xaritasi -->
+              <!-- Progress Bar -->
+              <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-5">
+                <div class="h-full bg-indigo-600 transition-all duration-300" style="width: ${progressPct}%"></div>
+              </div>
+
               <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Left: Active Question -->
                 <div class="lg:col-span-2 flex flex-col justify-between space-y-5">
-                  <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                  <div class="animate-q-switch p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
                     <div class="flex items-start justify-between gap-3">
                       <div class="font-bold text-base text-slate-900 leading-relaxed">
                         <span class="text-indigo-600 mr-1">${examState.currentIdx + 1}.</span> ${q.text}
                       </div>
-                      <button type="button" id="flag-q-btn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      <button type="button" id="flag-q-btn" class="edu-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
                         examState.flagged[examState.currentIdx]
                           ? 'bg-amber-400 text-slate-900 border-amber-500'
                           : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-50'
@@ -3607,9 +3938,9 @@
                         .map((opt, oIdx) => {
                           const isSelected = examState.answers[examState.currentIdx] === oIdx;
                           return `
-                          <button type="button" data-opt-idx="${oIdx}" class="exam-opt-btn w-full text-left flex items-center gap-3 p-3.5 rounded-xl border text-sm font-medium transition ${
+                          <button type="button" data-opt-idx="${oIdx}" class="exam-opt-btn edu-btn w-full text-left flex items-center gap-3 p-3.5 rounded-xl border text-sm font-medium transition ${
                             isSelected
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-md scale-[1.01]'
                               : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40'
                           }">
                             <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${
@@ -3624,9 +3955,8 @@
                     </div>
                   </div>
 
-                  <!-- Prev / Next Navigation -->
                   <div class="flex items-center justify-between gap-3">
-                    <button type="button" id="prev-q-btn" ${examState.currentIdx === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 ${
+                    <button type="button" id="prev-q-btn" ${examState.currentIdx === 0 ? 'disabled' : ''} class="edu-btn px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 ${
                       examState.currentIdx === 0 ? 'opacity-40 cursor-not-allowed bg-slate-50' : 'bg-white hover:bg-slate-100 text-slate-800'
                     }">
                       ← Oldingi savol
@@ -3634,17 +3964,16 @@
 
                     ${
                       examState.currentIdx < test.questions.length - 1
-                        ? `<button type="button" id="next-q-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+                        ? `<button type="button" id="next-q-btn" class="edu-btn px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
                             Keyingi savol →
                           </button>`
-                        : `<button type="button" id="finish-exam-primary-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">
+                        : `<button type="button" id="finish-exam-primary-btn" class="edu-btn px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">
                             ✓ Testni yakunlash
                           </button>`
                     }
                   </div>
                 </div>
 
-                <!-- Right: Savollar Navigatori Xaritasi -->
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col justify-between space-y-4">
                   <div>
                     <div class="flex items-center justify-between mb-3">
@@ -3661,9 +3990,9 @@
                           let cls = 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400';
                           if (isFlag) cls = 'bg-amber-400 text-slate-900 border-amber-500';
                           else if (isAns) cls = 'bg-emerald-500 text-white border-emerald-600';
-                          if (isCur) cls += ' ring-2 ring-indigo-600 ring-offset-1';
+                          if (isCur) cls += ' ring-2 ring-indigo-600 ring-offset-1 scale-105';
                           return `
-                          <button type="button" data-jump-idx="${idx}" class="jump-q-btn h-10 rounded-xl border text-xs font-extrabold transition ${cls}">
+                          <button type="button" data-jump-idx="${idx}" class="jump-q-btn edu-btn h-10 rounded-xl border text-xs font-extrabold transition ${cls}">
                             ${idx + 1}
                           </button>`;
                         })
@@ -3677,7 +4006,7 @@
                     </div>
                   </div>
 
-                  <button type="button" id="submit-exam-sidebar-btn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow transition">
+                  <button type="button" id="submit-exam-sidebar-btn" class="edu-btn w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow transition">
                     Testni yakunlash (${answeredCount}/${test.questions.length})
                   </button>
                 </div>
@@ -3686,10 +4015,7 @@
           </div>
         `;
 
-        document.getElementById('close-take-test').addEventListener('click', () => {
-          clearExamTimer();
-          modalRoot.innerHTML = '';
-        });
+        document.getElementById('close-take-test').addEventListener('click', closeModal);
 
         document.getElementById('flag-q-btn').addEventListener('click', () => {
           examState.flagged[examState.currentIdx] = !examState.flagged[examState.currentIdx];
@@ -3763,7 +4089,7 @@
     // ==================== XATOLAR TAHLILI (POST-TEST ANSWER REVIEW) ====================
     function openAnswerReviewModal(test, result) {
       const modalRoot = document.getElementById('modal-root');
-      let reviewFilter = 'all'; // 'all' | 'wrong' | 'correct'
+      let reviewFilter = 'all';
       const pct = result.percentage ?? Math.round((result.score / (result.total || 1)) * 100);
       const passPct = test.passingScorePercent || 80;
       const userAnswers = Array.isArray(result.answers) ? result.answers : [];
@@ -3789,10 +4115,9 @@
                   <h3 class="text-xl font-bold text-slate-900">📊 Xatolar Tahlili — ${test.title}</h3>
                   <p class="text-xs text-slate-500 mt-0.5">O'quvchi: <b>${result.studentName}</b> • Sana: ${result.date} • Sarflangan vaqt: <b>${formatDuration(result.timeSpentSeconds)}</b></p>
                 </div>
-                <button id="close-review-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+                <button id="close-review-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
               </div>
 
-              <!-- Summary Banner -->
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
                 <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
                   <div class="text-xs text-slate-400">Umumiy Ball</div>
@@ -3808,7 +4133,7 @@
                   </div>
                   ${
                     result.certNo
-                      ? `<button id="review-open-cert-btn" class="mt-2 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">
+                      ? `<button id="review-open-cert-btn" class="edu-btn mt-2 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">
                           Sertifikatni ko'rish
                         </button>`
                       : `<div class="text-[11px] text-slate-500 mt-1">Sertifikat uchun kamida ${passPct}% to'plang</div>`
@@ -3816,20 +4141,18 @@
                 </div>
               </div>
 
-              <!-- Filter Pills -->
               <div class="flex flex-wrap gap-2 mb-4">
-                <button data-rf="all" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                <button data-rf="all" class="rf-btn edu-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">
                   Barcha savollar (${test.questions.length})
                 </button>
-                <button data-rf="wrong" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'wrong' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                <button data-rf="wrong" class="rf-btn edu-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'wrong' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'}">
                   Faqat xatolar (${test.questions.length - result.score})
                 </button>
-                <button data-rf="correct" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'correct' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                <button data-rf="correct" class="rf-btn edu-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'correct' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">
                   To'g'ri javoblar (${result.score})
                 </button>
               </div>
 
-              <!-- Questions List -->
               <div class="space-y-4">
                 ${
                   items.length > 0
@@ -3884,7 +4207,7 @@
           </div>
         `;
 
-        document.getElementById('close-review-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
+        document.getElementById('close-review-modal').addEventListener('click', closeModal);
         document.querySelectorAll('.rf-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             reviewFilter = btn.dataset.rf;
@@ -3949,10 +4272,10 @@
             </div>
 
             <div class="flex gap-3 mt-5">
-              <button id="print-cert-btn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
+              <button id="print-cert-btn" class="edu-btn flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
                 🖨️ Chop etish / PDF saqlash
               </button>
-              <button id="close-cert-btn" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl">
+              <button id="close-cert-btn" class="edu-btn px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl">
                 Yopish
               </button>
             </div>
@@ -3961,7 +4284,7 @@
       `;
 
       document.getElementById('print-cert-btn').addEventListener('click', () => window.print());
-      document.getElementById('close-cert-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
+      document.getElementById('close-cert-btn').addEventListener('click', closeModal);
     }
 
     function renderParentHome(container) {
@@ -3985,7 +4308,7 @@
               });
 
               return `
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-3">
                   <div>
                     <h3 class="text-lg font-bold text-slate-900">${child.name}</h3>
@@ -4078,13 +4401,13 @@
               ${childPayments
                 .map(
                   (p) => `
-                <tr>
+                <tr class="hover:bg-slate-50/80 transition">
                   <td class="p-4 font-mono text-xs font-bold text-indigo-600">${p.receiptNo}</td>
                   <td class="p-4 font-semibold">${p.studentName}</td>
                   <td class="p-4 font-bold text-emerald-600">${formatSom(p.amount)}</td>
                   <td class="p-4 text-slate-500">${p.date}</td>
                   <td class="p-4 text-right">
-                    <button data-receipt-id="${p.id}" class="parent-receipt-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Ko'rish / Chop etish</button>
+                    <button data-receipt-id="${p.id}" class="parent-receipt-btn edu-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Ko'rish / Chop etish</button>
                   </td>
                 </tr>`
                 )
