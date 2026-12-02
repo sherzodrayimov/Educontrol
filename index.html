@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EDUCONTROL — O'quv markazi CRM va ERP tizimi</title>
+  <title>EDUCONTROL — O'quv markazi CRM, ERP va Mock-Lab tizimi</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     .login-geometric-bg {
@@ -28,7 +28,7 @@
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: rgba(15, 23, 42, 0.6);
+      background: rgba(15, 23, 42, 0.65);
       backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
@@ -39,13 +39,17 @@
 
     .modal-panel {
       width: 100%;
-      max-width: 42rem;
-      max-height: 90vh;
+      max-width: 44rem;
+      max-height: 92vh;
       overflow-y: auto;
       background: #ffffff;
       border-radius: 1.25rem;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3);
       border: 1px solid #e2e8f0;
+    }
+
+    .modal-panel-wide {
+      max-width: 64rem;
     }
 
     @media print {
@@ -53,7 +57,9 @@
         visibility: hidden;
       }
       #printable-receipt,
-      #printable-receipt * {
+      #printable-receipt *,
+      #printable-certificate,
+      #printable-certificate * {
         visibility: visible;
       }
       #printable-receipt {
@@ -63,6 +69,14 @@
         transform: translateX(-50%);
         width: 360px;
         border: 2px solid #0f172a;
+      }
+      #printable-certificate {
+        position: fixed;
+        left: 50%;
+        top: 24px;
+        transform: translateX(-50%);
+        width: 680px;
+        background: #ffffff;
       }
     }
   </style>
@@ -79,8 +93,9 @@
       baseUrl: ''
     };
 
-    const DB_STORAGE_KEY = 'educontrol_db_v2';
+    const DB_STORAGE_KEY = 'educontrol_db_v3';
     const SESSION_USER_KEY = 'educontrol_user';
+    let activeExamTimer = null;
 
     function todayISO() {
       return new Date().toISOString().slice(0, 10);
@@ -93,6 +108,19 @@
 
     function makeId(prefix) {
       return prefix + '_' + Math.random().toString(36).slice(2, 9);
+    }
+
+    function formatDuration(totalSeconds) {
+      const sec = Math.max(0, Number(totalSeconds || 0));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    function getDifficultyBadgeClass(level) {
+      if (level === 'Beginner') return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+      if (level === 'Pro') return 'bg-rose-100 text-rose-700 border-rose-200';
+      return 'bg-amber-100 text-amber-700 border-amber-200';
     }
 
     // Boshlang'ich demo ma'lumotlar bazasi (server.js data/db.json tuzilmasi bilan 100% mos)
@@ -282,30 +310,137 @@
         tests: [
           {
             id: 't1',
-            title: 'IELTS Grammar & Vocabulary Checkpoint #1',
+            title: 'IELTS Grammar & Vocabulary Mock #1',
             groupId: 'g1',
             teacherId: 'u2',
-            durationMinutes: 15,
+            difficulty: 'Intermediate',
+            durationMinutes: 10,
+            passingScorePercent: 80,
             questions: [
               {
                 text: 'Choose the correct form: By the time we arrived, the lecture ___.',
                 options: ['already started', 'had already started', 'has already started', 'was starting'],
-                correctIndex: 1
+                correctIndex: 1,
+                explanation: 'O\'tmishdagi boshqa bir harakatdan (arrived) oldin tugallangan ish-harakat uchun Past Perfect (had + V3) ishlatiladi.'
               },
               {
                 text: 'Which word is closest in meaning to "ubiquitous"?',
                 options: ['Rare', 'Everywhere', 'Temporary', 'Hidden'],
-                correctIndex: 1
+                correctIndex: 1,
+                explanation: '"Ubiquitous" — hamma joyda uchraydigan, keng tarqalgan (found everywhere) degan ma\'noni anglatadi.'
               },
               {
                 text: 'If she ___ harder, she would have passed the exam.',
                 options: ['studied', 'studies', 'had studied', 'would study'],
-                correctIndex: 2
+                correctIndex: 2,
+                explanation: 'Third Conditional (o\'tmishdagi amalga oshmagan shart): If + Past Perfect (had studied), would have + V3.'
+              },
+              {
+                text: 'Neither the teacher nor the students ___ aware of the schedule change.',
+                options: ['was', 'were', 'is', 'has been'],
+                correctIndex: 1,
+                explanation: '"Neither ... nor ..." bog\'lovchisida fe\'l o\'ziga eng yaqin turgan ega ("students" — ko\'plik) bilan moslashadi.'
               }
             ],
             results: [
-              { studentId: 'u4', studentName: 'Azizbek Tursunov', score: 3, total: 3, date: today }
+              {
+                id: 'res1',
+                certNo: 'CERT-2026-4812',
+                studentId: 'u4',
+                studentName: 'Azizbek Tursunov',
+                score: 4,
+                total: 4,
+                percentage: 100,
+                timeSpentSeconds: 94,
+                date: today,
+                answers: [1, 1, 2, 1]
+              },
+              {
+                id: 'res2',
+                certNo: '',
+                studentId: 'u5',
+                studentName: 'Madina Sobirova',
+                score: 3,
+                total: 4,
+                percentage: 75,
+                timeSpentSeconds: 142,
+                date: today,
+                answers: [1, 0, 2, 1]
+              }
             ]
+          },
+          {
+            id: 't2',
+            title: 'SAT Math & Algebra Intensive Mock #2',
+            groupId: 'g3',
+            teacherId: 'u3',
+            difficulty: 'Pro',
+            durationMinutes: 15,
+            passingScorePercent: 80,
+            questions: [
+              {
+                text: 'If 3x + 7 = 22, what is the value of 6x - 5?',
+                options: ['20', '25', '30', '35'],
+                correctIndex: 1,
+                explanation: '3x = 15 → x = 5. Shunda 6(5) - 5 = 30 - 5 = 25 ga teng.'
+              },
+              {
+                text: 'A line passes through (2, 5) and (4, 11). What is its slope?',
+                options: ['2', '3', '4', '6'],
+                correctIndex: 1,
+                explanation: 'Burchak koeffitsiyenti m = (y2 - y1) / (x2 - x1) = (11 - 5) / (4 - 2) = 6 / 2 = 3.'
+              },
+              {
+                text: 'If f(x) = x² - 4x + 7, what is the minimum value of f(x)?',
+                options: ['2', '3', '4', '7'],
+                correctIndex: 1,
+                explanation: 'Kvadrat funksiyaning uchi x = -b / 2a = 4 / 2 = 2 nuqtada. f(2) = 4 - 8 + 7 = 3.'
+              }
+            ],
+            results: [
+              {
+                id: 'res3',
+                certNo: 'CERT-2026-7390',
+                studentId: 'u6',
+                studentName: 'Sardor Alimov',
+                score: 3,
+                total: 3,
+                percentage: 100,
+                timeSpentSeconds: 118,
+                date: today,
+                answers: [1, 1, 1]
+              }
+            ]
+          },
+          {
+            id: 't3',
+            title: 'General English Starter Placement Mock',
+            groupId: 'g2',
+            teacherId: 'u2',
+            difficulty: 'Beginner',
+            durationMinutes: 8,
+            passingScorePercent: 80,
+            questions: [
+              {
+                text: 'She ___ to the university every morning by metro.',
+                options: ['go', 'goes', 'going', 'gone'],
+                correctIndex: 1,
+                explanation: 'Present Simple zamonida 3-shaxs birlik (She) uchun fe\'lga -es qo\'shimchasi qo\'shiladi: goes.'
+              },
+              {
+                text: 'How ___ students are there in your group?',
+                options: ['much', 'many', 'any', 'little'],
+                correctIndex: 1,
+                explanation: '"Students" sanaladigan ko\'plikdagi ot bo\'lgani uchun "How many" ishlatiladi.'
+              },
+              {
+                text: 'We have lived in Tashkent ___ 2021.',
+                options: ['for', 'since', 'from', 'at'],
+                correctIndex: 1,
+                explanation: 'Aniq boshlanish nuqtasi (2021-yil) ko\'rsatilganda "since" predlogi qo\'llaniladi.'
+              }
+            ],
+            results: []
           }
         ],
         telegramConfig: {
@@ -694,15 +829,22 @@
         return { ok: true };
       }
 
-      // 11. Tests CRUD & Submit
+      // 11. Mock Tests CRUD & Submit
       if (method === 'POST' && cleanUrl === '/api/tests') {
         const test = {
           id: makeId('tst'),
           title: String(body.title || '').trim(),
           groupId: body.groupId,
           teacherId: body.teacherId,
-          durationMinutes: Number(body.durationMinutes || 20),
-          questions: body.questions || [],
+          difficulty: body.difficulty || 'Intermediate',
+          durationMinutes: Number(body.durationMinutes || 15),
+          passingScorePercent: Number(body.passingScorePercent || 80),
+          questions: (body.questions || []).map((q) => ({
+            text: String(q.text || '').trim(),
+            options: q.options || [],
+            correctIndex: Number(q.correctIndex || 0),
+            explanation: String(q.explanation || '').trim()
+          })),
           results: []
         };
         db.tests.unshift(test);
@@ -724,23 +866,36 @@
         if (!test || !student) throw new Error('Test yoki o\'quvchi topilmadi');
 
         let score = 0;
+        const answers = Array.isArray(body.answers) ? body.answers.map((v) => Number(v)) : [];
         test.questions.forEach((q, idx) => {
-          if (Number(body.answers[idx]) === Number(q.correctIndex)) score++;
+          if (answers[idx] === Number(q.correctIndex)) score++;
         });
 
+        const total = test.questions.length || 1;
+        const percentage = Math.round((score / total) * 100);
+        const passThreshold = Number(test.passingScorePercent || 80);
+        const passed = percentage >= passThreshold;
+        const timeSpentSeconds = Math.max(1, Number(body.timeSpentSeconds || 30));
+
         const result = {
+          id: makeId('res'),
+          certNo: passed ? 'CERT-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000) : '',
           studentId: student.id,
           studentName: student.name,
           score,
-          total: test.questions.length,
-          date: todayISO()
+          total,
+          percentage,
+          timeSpentSeconds,
+          date: todayISO(),
+          answers
         };
+
         const prevIdx = test.results.findIndex((r) => r.studentId === student.id);
         if (prevIdx >= 0) test.results[prevIdx] = result;
         else test.results.unshift(result);
 
         writeLocalDb(db);
-        return { result };
+        return { result, test };
       }
 
       // 12. Telegram Bot Send
@@ -794,7 +949,10 @@
       selectedAttendanceGroupId: 'g1',
       selectedAttendanceDate: todayISO(),
       studentSearch: '',
-      studentPayFilter: 'all'
+      studentPayFilter: 'all',
+      mockDifficultyFilter: 'all',
+      mockSearch: '',
+      leaderboardTestFilter: 'all'
     };
 
     const ROLE_MENUS = {
@@ -807,23 +965,27 @@
         { id: 'payroll', label: 'O\'qituvchilar Oyligi (KPI)', icon: '💼' },
         { id: 'finance', label: 'Xarajatlar va Sof Foyda', icon: '💰' },
         { id: 'timetable', label: 'Guruhlar Jadvali', icon: '🗓️' },
-        { id: 'tests', label: 'Testlar Bazasi', icon: '📝' },
+        { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
+        { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'telegram', label: 'Telegram Bot', icon: '✈️' }
       ],
       teacher: [
         { id: 'teacher_home', label: 'Mening Guruhlarim', icon: '📚' },
         { id: 'attendance', label: 'Davomat Nazorati', icon: '📋' },
-        { id: 'tests', label: 'Testlar Bazasi', icon: '📝' },
+        { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
+        { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'payroll', label: 'Mening Oyligim (KPI)', icon: '💳' },
         { id: 'timetable', label: 'Dars Jadvalim', icon: '🗓️' }
       ],
       student: [
         { id: 'student_home', label: 'Mening Profilim & ID', icon: '🪪' },
-        { id: 'student_tests', label: 'Online Testlar', icon: '✍️' },
+        { id: 'student_tests', label: 'Mock-Lab Testlar', icon: '✍️' },
+        { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'timetable', label: 'Dars Jadvalim', icon: '🗓️' }
       ],
       parent: [
         { id: 'parent_home', label: 'Farzandim Nazorati', icon: '👨‍👩‍👧' },
+        { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'parent_payments', label: 'To\'lovlar va Cheklar', icon: '🧾' },
         { id: 'timetable', label: 'Dars Jadvali', icon: '🗓️' }
       ]
@@ -906,6 +1068,13 @@
       };
     }
 
+    function clearExamTimer() {
+      if (activeExamTimer) {
+        clearInterval(activeExamTimer);
+        activeExamTimer = null;
+      }
+    }
+
     async function loadState() {
       if (!state.user) {
         render();
@@ -939,6 +1108,7 @@
     }
 
     function logout() {
+      clearExamTimer();
       localStorage.removeItem(SESSION_USER_KEY);
       state.user = null;
       state.data = null;
@@ -980,7 +1150,7 @@
           <div class="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-7 text-white text-center">
             <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-500/20 border border-indigo-400/30 text-2xl mb-3">◈</div>
             <h1 class="text-2xl font-extrabold tracking-wider">EDUCONTROL</h1>
-            <p class="text-indigo-200 text-xs mt-1">O'quv markazi CRM, ERP va Davomat tizimi</p>
+            <p class="text-indigo-200 text-xs mt-1">O'quv markazi CRM, ERP va Mock-Lab tizimi</p>
           </div>
           <form id="login-form" class="p-7 space-y-4">
             <div>
@@ -1103,6 +1273,7 @@
 
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
+          clearExamTimer();
           state.activeTab = btn.dataset.tab;
           state.mobileMenuOpen = false;
           render();
@@ -1139,6 +1310,9 @@
           break;
         case 'tests':
           renderTestsManager(main);
+          break;
+        case 'leaderboard':
+          renderLeaderboard(main);
           break;
         case 'telegram':
           renderTelegramBot(main);
@@ -1211,7 +1385,7 @@
           <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
             <div class="text-xs font-semibold text-slate-400 uppercase">Sof Foyda (P&L)</div>
             <div class="text-2xl font-extrabold ${netProfit >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${formatSom(netProfit)}</div>
-            <div class="text-xs text-indigo-600 mt-1.5">Davomat qaydlari: ${state.data.attendanceRecords.length} ta</div>
+            <div class="text-xs text-indigo-600 mt-1.5">Mock testlar: ${state.data.tests.length} ta</div>
           </div>
         </div>
 
@@ -2519,45 +2693,81 @@
       });
     }
 
-    // ==================== 10. TESTLAR BAZASI ====================
+    // ==================== 10. MOCK TESTLAR BAZASI (ADMIN & TEACHER) ====================
     function renderTestsManager(container) {
       const tests = state.data.tests;
 
       container.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div>
-            <h2 class="text-2xl font-bold text-slate-900">Testlar Bazasi</h2>
-            <p class="text-sm text-slate-500">Guruhlar uchun avtomatik baholanuvchi onlayn testlar tuzish</p>
+            <h2 class="text-2xl font-bold text-slate-900">Mock Testlar Bazasi</h2>
+            <p class="text-sm text-slate-500">Darajali mock imtihonlar, javob izohlari va QR sertifikat mezonlarini boshqarish</p>
           </div>
           <button id="open-create-test-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
-            + Yangi test tuzish
+            + Yangi Mock Test tuzish
           </button>
         </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           ${tests
             .map((t) => {
               const group = state.data.groups.find((g) => g.id === t.groupId) || { name: 'Umumiy' };
+              const level = t.difficulty || 'Intermediate';
+              const avgPct =
+                t.results.length > 0
+                  ? Math.round(
+                      t.results.reduce((acc, r) => acc + Number(r.percentage ?? Math.round((r.score / r.total) * 100)), 0) /
+                        t.results.length
+                    )
+                  : 0;
               return `
               <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex justify-between items-start gap-2">
                   <div>
+                    <div class="flex items-center gap-2 mb-1.5">
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getDifficultyBadgeClass(level)}">${level}</span>
+                      <span class="text-xs text-slate-400">O'tish bali: ${t.passingScorePercent || 80}%</span>
+                    </div>
                     <h3 class="font-bold text-lg text-slate-900">${t.title}</h3>
                     <div class="text-xs text-indigo-600 font-semibold mt-0.5">${group.name} • ${t.questions.length} ta savol • ${t.durationMinutes} daqiqa</div>
                   </div>
-                  <button data-del-test="${t.id}" class="del-test-btn px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
+                  <button data-del-test="${t.id}" class="del-test-btn px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-semibold">O'chirish</button>
                 </div>
+
+                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <div>
+                    <span class="text-slate-400">Urinishlar soni:</span>
+                    <span class="font-bold text-slate-800 ml-1">${t.results.length} ta</span>
+                  </div>
+                  <div>
+                    <span class="text-slate-400">O'rtacha natija:</span>
+                    <span class="font-bold text-indigo-600 ml-1">${avgPct}%</span>
+                  </div>
+                </div>
+
                 <div class="border-t border-slate-100 pt-3">
                   <div class="text-xs font-semibold text-slate-500 mb-2">Topshirgan o'quvchilar (${t.results.length}):</div>
                   ${
                     t.results.length > 0
                       ? t.results
-                          .map(
-                            (r) => `
-                        <div class="flex justify-between text-xs py-1.5 px-2.5 rounded-lg bg-slate-50 mb-1">
-                          <span class="font-medium">${r.studentName}</span>
-                          <span class="font-bold text-emerald-600">${r.score} / ${r.total} ball</span>
-                        </div>`
-                          )
+                          .map((r) => {
+                            const pct = r.percentage ?? Math.round((r.score / r.total) * 100);
+                            return `
+                            <div class="flex items-center justify-between text-xs py-2 px-3 rounded-xl bg-slate-50 border border-slate-100 mb-1.5">
+                              <div>
+                                <span class="font-bold text-slate-800">${r.studentName}</span>
+                                <span class="text-slate-400 ml-1.5">⏱ ${formatDuration(r.timeSpentSeconds)}</span>
+                              </div>
+                              <div class="flex items-center gap-2">
+                                <span class="font-bold text-emerald-600">${r.score}/${r.total} (${pct}%)</span>
+                                ${
+                                  Array.isArray(r.answers)
+                                    ? `<button data-review-test="${t.id}" data-review-student="${r.studentId}" class="mgr-review-btn px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold hover:bg-indigo-200">Tahlil</button>`
+                                    : ''
+                                }
+                              </div>
+                            </div>`;
+                          })
                           .join('')
                       : '<div class="text-xs text-slate-400">Hali hech kim ishlamagan</div>'
                   }
@@ -2569,6 +2779,7 @@
       `;
 
       document.getElementById('open-create-test-btn').addEventListener('click', openCreateTestModal);
+
       document.querySelectorAll('.del-test-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           try {
@@ -2580,33 +2791,63 @@
           }
         });
       });
+
+      document.querySelectorAll('.mgr-review-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const test = state.data.tests.find((t) => t.id === btn.dataset.reviewTest);
+          const result = test?.results.find((r) => r.studentId === btn.dataset.reviewStudent);
+          if (test && result) openAnswerReviewModal(test, result);
+        });
+      });
     }
 
     function openCreateTestModal() {
       const modalRoot = document.getElementById('modal-root');
-      let draftQuestions = [{ text: '', options: ['', '', '', ''], correctIndex: 0 }];
+      let draftQuestions = [{ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }];
+      let draftTitle = '';
+      let draftGroupId = state.data.groups[0]?.id || '';
+      let draftDifficulty = 'Intermediate';
+      let draftDuration = 15;
+      let draftPassPct = 80;
 
       function renderModal() {
         modalRoot.innerHTML = `
           <div class="modal-backdrop">
             <div class="modal-panel p-6 md:p-8">
               <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
-                <h3 class="text-xl font-bold text-slate-900">Yangi Test Tuzish</h3>
+                <h3 class="text-xl font-bold text-slate-900">Yangi Mock Test Tuzish</h3>
                 <button id="close-test-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
               </div>
               <form id="create-test-form" class="space-y-5">
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-500 mb-1">Test sarlavhasi</label>
-                    <input id="test-title-input" required placeholder="Masalan: Intermediate Unit 4 Test" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Mock test sarlavhasi *</label>
+                    <input id="test-title-input" value="${draftTitle}" required placeholder="Masalan: IELTS Reading & Grammar Mock #3" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />
                   </div>
                   <div>
                     <label class="block text-xs font-semibold text-slate-500 mb-1">Guruh</label>
                     <select id="test-group-input" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
-                      ${state.data.groups.map((g) => `<option value="${g.id}">${g.name}</option>`).join('')}
+                      ${state.data.groups.map((g) => `<option value="${g.id}" ${g.id === draftGroupId ? 'selected' : ''}>${g.name}</option>`).join('')}
                     </select>
                   </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Qiyinlik darajasi</label>
+                    <select id="test-diff-input" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl">
+                      <option value="Beginner" ${draftDifficulty === 'Beginner' ? 'selected' : ''}>Beginner (Boshlang'ich)</option>
+                      <option value="Intermediate" ${draftDifficulty === 'Intermediate' ? 'selected' : ''}>Intermediate (O'rta)</option>
+                      <option value="Pro" ${draftDifficulty === 'Pro' ? 'selected' : ''}>Pro (Murakkab)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Vaqt limiti (daqiqa)</label>
+                    <input id="test-dur-input" type="number" min="1" max="180" value="${draftDuration}" required class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">QR Sertifikat o'tish bali (%)</label>
+                    <input id="test-pass-input" type="number" min="50" max="100" value="${draftPassPct}" required class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />
+                  </div>
                 </div>
+
                 <div class="space-y-4">
                   ${draftQuestions
                     .map(
@@ -2632,10 +2873,12 @@
                           )
                           .join('')}
                       </div>
+                      <input data-q-exp="${qIdx}" value="${q.explanation}" placeholder="💡 To'g'ri javob izohi (testdan keyingi tahlilda ko'rinadi, ixtiyoriy)..." class="q-exp-input w-full px-3 py-2 text-xs border border-indigo-200 rounded-xl bg-indigo-50/40" />
                     </div>`
                     )
                     .join('')}
                 </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200">
                   <button type="button" id="add-question-btn" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl">
                     + Savol qo'shish
@@ -2653,6 +2896,12 @@
         document.getElementById('close-test-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
         document.getElementById('cancel-test-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
 
+        document.getElementById('test-title-input').addEventListener('input', (e) => (draftTitle = e.target.value));
+        document.getElementById('test-group-input').addEventListener('change', (e) => (draftGroupId = e.target.value));
+        document.getElementById('test-diff-input').addEventListener('change', (e) => (draftDifficulty = e.target.value));
+        document.getElementById('test-dur-input').addEventListener('input', (e) => (draftDuration = Number(e.target.value)));
+        document.getElementById('test-pass-input').addEventListener('input', (e) => (draftPassPct = Number(e.target.value)));
+
         document.querySelectorAll('.q-text-input').forEach((inp) => {
           inp.addEventListener('input', () => {
             draftQuestions[Number(inp.dataset.qText)].text = inp.value;
@@ -2662,6 +2911,12 @@
         document.querySelectorAll('.q-opt-input').forEach((inp) => {
           inp.addEventListener('input', () => {
             draftQuestions[Number(inp.dataset.q)].options[Number(inp.dataset.opt)] = inp.value;
+          });
+        });
+
+        document.querySelectorAll('.q-exp-input').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            draftQuestions[Number(inp.dataset.qExp)].explanation = inp.value;
           });
         });
 
@@ -2679,7 +2934,7 @@
         });
 
         document.getElementById('add-question-btn').addEventListener('click', () => {
-          draftQuestions.push({ text: '', options: ['', '', '', ''], correctIndex: 0 });
+          draftQuestions.push({ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
           renderModal();
         });
 
@@ -2689,15 +2944,17 @@
             await api('/api/tests', {
               method: 'POST',
               body: JSON.stringify({
-                title: document.getElementById('test-title-input').value,
-                groupId: document.getElementById('test-group-input').value,
+                title: draftTitle,
+                groupId: draftGroupId,
                 teacherId: state.user.id,
-                durationMinutes: 20,
+                difficulty: draftDifficulty,
+                durationMinutes: draftDuration,
+                passingScorePercent: draftPassPct,
                 questions: draftQuestions
               })
             });
             modalRoot.innerHTML = '';
-            showToast('Yangi test muvaffaqiyatli saqlandi!');
+            showToast('Yangi Mock Test muvaffaqiyatli saqlandi!');
             await loadState();
           } catch (err) {
             showToast(err.message, true);
@@ -2708,7 +2965,115 @@
       renderModal();
     }
 
-    // ==================== 11. TELEGRAM BOT ====================
+    // ==================== 11. LEADERBOARD (TOP REYTING) ====================
+    function renderLeaderboard(container) {
+      const tests = state.data.tests;
+      const selectedTestId = state.leaderboardTestFilter;
+
+      let entries = [];
+      tests.forEach((t) => {
+        if (selectedTestId !== 'all' && t.id !== selectedTestId) return;
+        const group = state.data.groups.find((g) => g.id === t.groupId);
+        (t.results || []).forEach((r) => {
+          const pct = r.percentage ?? Math.round((r.score / (r.total || 1)) * 100);
+          entries.push({
+            ...r,
+            percentage: pct,
+            timeSpentSeconds: Number(r.timeSpentSeconds || 60),
+            testTitle: t.title,
+            difficulty: t.difficulty || 'Intermediate',
+            groupName: group ? group.name : 'Umumiy'
+          });
+        });
+      });
+
+      // Avval foiz/ball bo'yicha, teng bo'lsa eng tez ishlagan vaqti (soniya) bo'yicha saralash
+      entries.sort((a, b) => {
+        if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+        if (b.score !== a.score) return b.score - a.score;
+        return a.timeSpentSeconds - b.timeSpentSeconds;
+      });
+
+      const topEntries = entries.slice(0, 15);
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">🏆 Mock-Lab Reyting (Leaderboard)</h2>
+            <p class="text-sm text-slate-500">Eng yuqori ball va eng tezkor vaqt ko'rsatkichiga ega o'quvchilar jadvali</p>
+          </div>
+          <select id="lb-test-filter" class="px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 shadow-sm">
+            <option value="all" ${selectedTestId === 'all' ? 'selected' : ''}>Barcha Mock testlar bo'yicha</option>
+            ${tests.map((t) => `<option value="${t.id}" ${selectedTestId === t.id ? 'selected' : ''}>${t.title}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+              <tr>
+                <th class="p-4">O'rin</th>
+                <th class="p-4">O'quvchi</th>
+                <th class="p-4">Mock Test va Daraja</th>
+                <th class="p-4">Natija</th>
+                <th class="p-4">Sarflangan Vaqt</th>
+                <th class="p-4">Sertifikat</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${
+                topEntries.length > 0
+                  ? topEntries
+                      .map((item, idx) => {
+                        const medal =
+                          idx === 0
+                            ? '<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 text-amber-700 font-extrabold">🥇</span>'
+                            : idx === 1
+                            ? '<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-extrabold">🥈</span>'
+                            : idx === 2
+                            ? '<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-orange-100 text-orange-700 font-extrabold">🥉</span>'
+                            : `<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">${idx + 1}</span>`;
+                        const isMe = state.user && item.studentId === state.user.id;
+                        return `
+                        <tr class="${isMe ? 'bg-indigo-50/60' : ''}">
+                          <td class="p-4">${medal}</td>
+                          <td class="p-4">
+                            <div class="font-bold text-slate-900">${item.studentName} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-600 text-white ml-1">Siz</span>' : ''}</div>
+                            <div class="text-xs text-slate-500">${item.groupName}</div>
+                          </td>
+                          <td class="p-4">
+                            <div class="font-semibold text-slate-800">${item.testTitle}</div>
+                            <span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${getDifficultyBadgeClass(item.difficulty)}">${item.difficulty}</span>
+                          </td>
+                          <td class="p-4">
+                            <span class="font-extrabold text-emerald-600">${item.score}/${item.total}</span>
+                            <span class="ml-1.5 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold">${item.percentage}%</span>
+                          </td>
+                          <td class="p-4 font-mono text-xs font-bold text-slate-700">⏱ ${formatDuration(item.timeSpentSeconds)}</td>
+                          <td class="p-4">
+                            ${
+                              item.certNo
+                                ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">🎓 ${item.certNo}</span>`
+                                : '<span class="text-xs text-slate-400">—</span>'
+                            }
+                          </td>
+                        </tr>`;
+                      })
+                      .join('')
+                  : '<tr><td colspan="6" class="p-8 text-center text-xs text-slate-400">Hali reyting natijalari mavjud emas</td></tr>'
+              }
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      document.getElementById('lb-test-filter').addEventListener('change', (e) => {
+        state.leaderboardTestFilter = e.target.value;
+        render();
+      });
+    }
+
+    // ==================== 12. TELEGRAM BOT ====================
     function renderTelegramBot(container) {
       const students = state.data.users.filter((u) => u.role === 'student');
 
@@ -2816,14 +3181,14 @@
       });
     }
 
-    // ==================== 12. TEACHER, STUDENT & PARENT VIEWS ====================
+    // ==================== 13. TEACHER, STUDENT & PARENT VIEWS ====================
     function renderTeacherHome(container) {
       const myGroups = state.data.groups.filter((g) => g.teacherId === state.user.id);
       container.innerHTML = `
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 class="text-2xl font-bold text-slate-900">Xush kelibsiz, ${state.user.name}!</h2>
-            <p class="text-sm text-slate-500">Guruhlaringiz, davomat belgilash va test boshqaruvi</p>
+            <p class="text-sm text-slate-500">Guruhlaringiz, davomat belgilash va mock test boshqaruvi</p>
           </div>
           <button id="teacher-att-shortcut" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
             📋 Davomat Nazoratini Ochish
@@ -2858,14 +3223,21 @@
       const group = state.data.groups.find((g) => g.id === student.groupId) || { name: 'Guruh biriktirilmagan', time: '-' };
       const myAttendance = state.data.attendanceRecords.filter((a) => a.studentId === student.id);
 
+      // O'quvchi olgan sertifikatlar
+      const myCerts = [];
+      state.data.tests.forEach((t) => {
+        const res = (t.results || []).find((r) => r.studentId === student.id && r.certNo);
+        if (res) myCerts.push({ test: t, result: res });
+      });
+
       container.innerHTML = `
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 class="text-2xl font-bold text-slate-900">Salom, ${student.name}!</h2>
-            <p class="text-sm text-slate-500">Shaxsiy kabinet, ID ruxsatnoma va dars davomati tarixi</p>
+            <p class="text-sm text-slate-500">Shaxsiy kabinet, ID ruxsatnoma, QR sertifikatlar va davomat tarixi</p>
           </div>
           <button id="go-tests-btn" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
-            ✍️ Online Testlarga O'tish
+            ✍️ Mock-Lab Testlarga O'tish
           </button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
@@ -2879,7 +3251,7 @@
           </div>
           <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm md:col-span-2 space-y-4">
             <h3 class="font-bold text-slate-900">Mening Ma'lumotlarim</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div class="p-3.5 rounded-xl bg-slate-50">
                 <div class="text-xs text-slate-400">Guruh va Vaqt</div>
                 <div class="font-bold text-slate-800 mt-0.5">${group.name} (${group.time})</div>
@@ -2890,7 +3262,30 @@
                   ${fin.isPaid ? 'To\'langan' : `Qarzdorlik: ${formatSom(fin.debt)}`}
                 </div>
               </div>
+              <div class="p-3.5 rounded-xl bg-indigo-50/70">
+                <div class="text-xs text-indigo-500">QR Sertifikatlar</div>
+                <div class="font-bold text-indigo-700 mt-0.5">${myCerts.length} ta sertifikat</div>
+              </div>
             </div>
+
+            ${
+              myCerts.length > 0
+                ? `<div>
+                    <h4 class="font-semibold text-sm text-slate-800 mb-2">🎓 Qo'lga kiritilgan Sertifikatlar</h4>
+                    <div class="flex flex-wrap gap-2">
+                      ${myCerts
+                        .map(
+                          (item) => `
+                        <button data-open-cert-test="${item.test.id}" class="profile-cert-btn px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-800 transition">
+                          🎓 ${item.test.title} (${item.result.percentage}%) — Ochish
+                        </button>`
+                        )
+                        .join('')}
+                    </div>
+                  </div>`
+                : ''
+            }
+
             <div>
               <h4 class="font-semibold text-sm text-slate-800 mb-2">Mening Davomat Tarixim (${myAttendance.length} ta dars)</h4>
               <div class="space-y-2 max-h-48 overflow-y-auto">
@@ -2925,40 +3320,148 @@
         state.activeTab = 'student_tests';
         render();
       });
+
+      document.querySelectorAll('.profile-cert-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const test = state.data.tests.find((t) => t.id === btn.dataset.openCertTest);
+          const result = test?.results.find((r) => r.studentId === student.id);
+          if (test && result) openCertificateModal(test, result);
+        });
+      });
     }
 
+    // ==================== 14. MOCK-LAB STUDENT CATALOG & EXAM ====================
     function renderStudentTests(container) {
       const student = state.data.users.find((u) => u.id === state.user.id) || state.user;
-      const availableTests = state.data.tests;
+      const q = state.mockSearch.trim().toLowerCase();
+
+      const filteredTests = state.data.tests.filter((t) => {
+        const level = t.difficulty || 'Intermediate';
+        const matchDiff = state.mockDifficultyFilter === 'all' || level === state.mockDifficultyFilter;
+        const matchSearch = !q || t.title.toLowerCase().includes(q);
+        return matchDiff && matchSearch;
+      });
 
       container.innerHTML = `
-        <div class="mb-6">
-          <h2 class="text-2xl font-bold text-slate-900">Online Testlar</h2>
-          <p class="text-sm text-slate-500">Testlarni ishlang va natijani darhol bilib oling</p>
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">Mock-Lab Imtihon Katalogi</h2>
+            <p class="text-sm text-slate-500">Jonli taymer, savollar xaritasi, xatolar tahlili va QR sertifikatli mock testlar</p>
+          </div>
+          <button id="go-lb-btn" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition">
+            🏆 Top Reytingni Ko'rish
+          </button>
         </div>
+
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6 flex flex-wrap items-center justify-between gap-3">
+          <input id="mock-search-input" type="text" value="${state.mockSearch}" placeholder="🔍 Mock test nomi bo'yicha qidirish..." class="w-full sm:w-72 px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />
+          <div class="flex flex-wrap gap-1.5">
+            ${['all', 'Beginner', 'Intermediate', 'Pro']
+              .map(
+                (lvl) => `
+              <button data-diff="${lvl}" class="mock-diff-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  state.mockDifficultyFilter === lvl
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                }">
+                ${lvl === 'all' ? 'Barcha darajalar' : lvl}
+              </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          ${availableTests
-            .map((t) => {
-              const prev = t.results.find((r) => r.studentId === student.id);
-              return `
-              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-                <h3 class="font-bold text-lg text-slate-900">${t.title}</h3>
-                <div class="text-xs text-slate-500">${t.questions.length} ta savol • ${t.durationMinutes} daqiqa</div>
-                ${
-                  prev
-                    ? `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
-                        Sizning natijangiz: ${prev.score} / ${prev.total} ball (${prev.date})
-                      </div>`
-                    : ''
-                }
-                <button data-take-test="${t.id}" class="take-test-btn w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl">
-                  ${prev ? 'Qayta topshirish' : 'Testni boshlash'}
-                </button>
-              </div>`;
-            })
-            .join('')}
+          ${
+            filteredTests.length > 0
+              ? filteredTests
+                  .map((t) => {
+                    const prev = t.results.find((r) => r.studentId === student.id);
+                    const level = t.difficulty || 'Intermediate';
+                    const passPct = t.passingScorePercent || 80;
+                    const prevPct = prev ? (prev.percentage ?? Math.round((prev.score / prev.total) * 100)) : 0;
+                    const group = state.data.groups.find((g) => g.id === t.groupId);
+
+                    return `
+                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                      <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${getDifficultyBadgeClass(level)}">${level}</span>
+                          <span class="text-xs font-semibold text-slate-400">${group ? group.name : 'Umumiy'}</span>
+                        </div>
+                        <h3 class="font-bold text-lg text-slate-900">${t.title}</h3>
+                        <div class="flex flex-wrap gap-3 text-xs text-slate-500">
+                          <span>❓ <b>${t.questions.length}</b> savol</span>
+                          <span>⏱ <b>${t.durationMinutes}</b> daqiqa</span>
+                          <span>🎓 Sertifikat: <b>${passPct}%+</b></span>
+                        </div>
+
+                        ${
+                          prev
+                            ? `<div class="p-3.5 rounded-xl ${
+                                prevPct >= passPct ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-800'
+                              } border text-xs space-y-1">
+                                <div class="flex justify-between font-bold">
+                                  <span>Oxirgi natija: ${prev.score} / ${prev.total} ball (${prevPct}%)</span>
+                                  <span>⏱ ${formatDuration(prev.timeSpentSeconds)}</span>
+                                </div>
+                                <div class="text-[11px] opacity-80">Sana: ${prev.date}</div>
+                              </div>`
+                            : ''
+                        }
+                      </div>
+
+                      <div class="pt-2 space-y-2">
+                        <button data-take-test="${t.id}" class="take-test-btn w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                          ${prev ? '↻ Qayta mock topshirish' : '▶ Mock testni boshlash'}
+                        </button>
+                        ${
+                          prev
+                            ? `<div class="grid grid-cols-${prev.certNo ? '2' : '1'} gap-2">
+                                <button data-review-test="${t.id}" class="open-review-btn py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition">
+                                  📊 Xatolar tahlili
+                                </button>
+                                ${
+                                  prev.certNo
+                                    ? `<button data-cert-test="${t.id}" class="open-cert-btn py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+                                        🎓 QR Sertifikat
+                                      </button>`
+                                    : ''
+                                }
+                              </div>`
+                            : ''
+                        }
+                      </div>
+                    </div>`;
+                  })
+                  .join('')
+              : '<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">Tanlangan filtr bo\'yicha mock testlar topilmadi</div>'
+          }
         </div>
       `;
+
+      document.getElementById('go-lb-btn').addEventListener('click', () => {
+        state.activeTab = 'leaderboard';
+        render();
+      });
+
+      const searchInp = document.getElementById('mock-search-input');
+      searchInp.addEventListener('input', () => {
+        state.mockSearch = searchInp.value;
+        render();
+        const restored = document.getElementById('mock-search-input');
+        if (restored) {
+          restored.focus();
+          restored.setSelectionRange(restored.value.length, restored.value.length);
+        }
+      });
+
+      document.querySelectorAll('.mock-diff-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mockDifficultyFilter = btn.dataset.diff;
+          render();
+        });
+      });
 
       document.querySelectorAll('.take-test-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -2966,64 +3469,499 @@
           if (test) openTakeTestModal(test);
         });
       });
+
+      document.querySelectorAll('.open-review-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const test = state.data.tests.find((t) => t.id === btn.dataset.reviewTest);
+          const result = test?.results.find((r) => r.studentId === student.id);
+          if (test && result) openAnswerReviewModal(test, result);
+        });
+      });
+
+      document.querySelectorAll('.open-cert-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const test = state.data.tests.find((t) => t.id === btn.dataset.certTest);
+          const result = test?.results.find((r) => r.studentId === student.id);
+          if (test && result) openCertificateModal(test, result);
+        });
+      });
     }
 
+    // ==================== JONLI TAYMER VA SAVOLLAR XARITASI (MOCK EXAM UI) ====================
     function openTakeTestModal(test) {
+      clearExamTimer();
       const modalRoot = document.getElementById('modal-root');
+      const draftKey = `edu_mock_draft_${test.id}_${state.user.id}`;
+      const totalSeconds = Math.max(60, Number(test.durationMinutes || 15) * 60);
+
+      let examState = {
+        currentIdx: 0,
+        answers: Array(test.questions.length).fill(null),
+        flagged: Array(test.questions.length).fill(false),
+        remainingSeconds: totalSeconds
+      };
+
+      try {
+        const saved = sessionStorage.getItem(draftKey);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.answers) && parsed.answers.length === test.questions.length && parsed.remainingSeconds > 0) {
+            examState = parsed;
+          }
+        }
+      } catch (e) {}
+
+      function persistDraft() {
+        try {
+          sessionStorage.setItem(draftKey, JSON.stringify(examState));
+        } catch (e) {}
+      }
+
+      let isSubmitting = false;
+
+      async function finalizeExam(isAutoTimeout = false) {
+        if (isSubmitting) return;
+        isSubmitting = true;
+        clearExamTimer();
+        sessionStorage.removeItem(draftKey);
+
+        const timeSpentSeconds = Math.max(1, totalSeconds - examState.remainingSeconds);
+        const normalizedAnswers = examState.answers.map((v) => (v === null ? -1 : Number(v)));
+
+        try {
+          const { result, test: updatedTest } = await api(`/api/tests/${test.id}/submit`, {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId: state.user.id,
+              answers: normalizedAnswers,
+              timeSpentSeconds
+            })
+          });
+          modalRoot.innerHTML = '';
+          showToast(
+            isAutoTimeout
+              ? `Vaqt tugadi! Natija avtomatik saqlandi: ${result.score}/${result.total} (${result.percentage}%)`
+              : `Mock yakunlandi! Natija: ${result.score}/${result.total} (${result.percentage}%)`
+          );
+          await loadState();
+          openAnswerReviewModal(updatedTest || test, result);
+        } catch (err) {
+          isSubmitting = false;
+          showToast(err.message, true);
+        }
+      }
+
+      function renderExamUI() {
+        const q = test.questions[examState.currentIdx];
+        const answeredCount = examState.answers.filter((a) => a !== null).length;
+        const timerUrgent = examState.remainingSeconds <= 30;
+        const timerWarn = examState.remainingSeconds <= 90 && !timerUrgent;
+
+        modalRoot.innerHTML = `
+          <div class="modal-backdrop">
+            <div class="modal-panel modal-panel-wide p-5 md:p-7">
+              <!-- Top Sticky Exam Header -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getDifficultyBadgeClass(test.difficulty || 'Intermediate')}">${test.difficulty || 'Intermediate'}</span>
+                    <span class="text-xs text-slate-400">Savol ${examState.currentIdx + 1} / ${test.questions.length}</span>
+                  </div>
+                  <h3 class="text-lg md:text-xl font-bold text-slate-900 mt-1">${test.title}</h3>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <div id="exam-timer-box" class="px-4 py-2 rounded-xl font-mono text-base font-extrabold border ${
+                    timerUrgent
+                      ? 'bg-rose-600 text-white border-rose-700 animate-pulse'
+                      : timerWarn
+                      ? 'bg-amber-100 text-amber-800 border-amber-300'
+                      : 'bg-slate-900 text-white border-slate-800'
+                  }">
+                    ⏱ <span id="exam-timer-text">${formatDuration(examState.remainingSeconds)}</span>
+                  </div>
+                  <button id="close-take-test" title="Chiqish" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+                </div>
+              </div>
+
+              <!-- Split Screen Body: Savol + Savollar Navigatori Xaritasi -->
+              <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Left: Active Question -->
+                <div class="lg:col-span-2 flex flex-col justify-between space-y-5">
+                  <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="font-bold text-base text-slate-900 leading-relaxed">
+                        <span class="text-indigo-600 mr-1">${examState.currentIdx + 1}.</span> ${q.text}
+                      </div>
+                      <button type="button" id="flag-q-btn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                        examState.flagged[examState.currentIdx]
+                          ? 'bg-amber-400 text-slate-900 border-amber-500'
+                          : 'bg-white text-slate-600 border-slate-300 hover:bg-amber-50'
+                      }">
+                        ${examState.flagged[examState.currentIdx] ? '🚩 Belgilangan' : '🏳 Keyinroq ko\'rish'}
+                      </button>
+                    </div>
+
+                    <div class="space-y-2.5">
+                      ${q.options
+                        .map((opt, oIdx) => {
+                          const isSelected = examState.answers[examState.currentIdx] === oIdx;
+                          return `
+                          <button type="button" data-opt-idx="${oIdx}" class="exam-opt-btn w-full text-left flex items-center gap-3 p-3.5 rounded-xl border text-sm font-medium transition ${
+                            isSelected
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40'
+                          }">
+                            <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${
+                              isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                            }">
+                              ${String.fromCharCode(65 + oIdx)}
+                            </span>
+                            <span class="flex-1">${opt}</span>
+                          </button>`;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+
+                  <!-- Prev / Next Navigation -->
+                  <div class="flex items-center justify-between gap-3">
+                    <button type="button" id="prev-q-btn" ${examState.currentIdx === 0 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-300 ${
+                      examState.currentIdx === 0 ? 'opacity-40 cursor-not-allowed bg-slate-50' : 'bg-white hover:bg-slate-100 text-slate-800'
+                    }">
+                      ← Oldingi savol
+                    </button>
+
+                    ${
+                      examState.currentIdx < test.questions.length - 1
+                        ? `<button type="button" id="next-q-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm">
+                            Keyingi savol →
+                          </button>`
+                        : `<button type="button" id="finish-exam-primary-btn" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">
+                            ✓ Testni yakunlash
+                          </button>`
+                    }
+                  </div>
+                </div>
+
+                <!-- Right: Savollar Navigatori Xaritasi -->
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-col justify-between space-y-4">
+                  <div>
+                    <div class="flex items-center justify-between mb-3">
+                      <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Savollar xaritasi</span>
+                      <span class="text-xs font-bold text-indigo-600">${answeredCount} / ${test.questions.length}</span>
+                    </div>
+
+                    <div class="grid grid-cols-5 gap-2">
+                      ${test.questions
+                        .map((_, idx) => {
+                          const isCur = idx === examState.currentIdx;
+                          const isFlag = examState.flagged[idx];
+                          const isAns = examState.answers[idx] !== null;
+                          let cls = 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400';
+                          if (isFlag) cls = 'bg-amber-400 text-slate-900 border-amber-500';
+                          else if (isAns) cls = 'bg-emerald-500 text-white border-emerald-600';
+                          if (isCur) cls += ' ring-2 ring-indigo-600 ring-offset-1';
+                          return `
+                          <button type="button" data-jump-idx="${idx}" class="jump-q-btn h-10 rounded-xl border text-xs font-extrabold transition ${cls}">
+                            ${idx + 1}
+                          </button>`;
+                        })
+                        .join('')}
+                    </div>
+
+                    <div class="mt-4 pt-3 border-t border-slate-200 space-y-1.5 text-[11px] text-slate-600">
+                      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Javob belgilangan</div>
+                      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Keyinroq ko'rish (belgilangan)</div>
+                      <div class="flex items-center gap-2"><span class="w-3 h-3 rounded bg-white border border-slate-300 inline-block"></span> Javob berilmagan</div>
+                    </div>
+                  </div>
+
+                  <button type="button" id="submit-exam-sidebar-btn" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow transition">
+                    Testni yakunlash (${answeredCount}/${test.questions.length})
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('close-take-test').addEventListener('click', () => {
+          clearExamTimer();
+          modalRoot.innerHTML = '';
+        });
+
+        document.getElementById('flag-q-btn').addEventListener('click', () => {
+          examState.flagged[examState.currentIdx] = !examState.flagged[examState.currentIdx];
+          persistDraft();
+          renderExamUI();
+        });
+
+        document.querySelectorAll('.exam-opt-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            examState.answers[examState.currentIdx] = Number(btn.dataset.optIdx);
+            persistDraft();
+            renderExamUI();
+          });
+        });
+
+        document.querySelectorAll('.jump-q-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            examState.currentIdx = Number(btn.dataset.jumpIdx);
+            persistDraft();
+            renderExamUI();
+          });
+        });
+
+        const prevBtn = document.getElementById('prev-q-btn');
+        if (prevBtn) {
+          prevBtn.addEventListener('click', () => {
+            if (examState.currentIdx > 0) {
+              examState.currentIdx--;
+              persistDraft();
+              renderExamUI();
+            }
+          });
+        }
+
+        const nextBtn = document.getElementById('next-q-btn');
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            if (examState.currentIdx < test.questions.length - 1) {
+              examState.currentIdx++;
+              persistDraft();
+              renderExamUI();
+            }
+          });
+        }
+
+        const finishPrimary = document.getElementById('finish-exam-primary-btn');
+        if (finishPrimary) finishPrimary.addEventListener('click', () => finalizeExam(false));
+
+        document.getElementById('submit-exam-sidebar-btn').addEventListener('click', () => finalizeExam(false));
+      }
+
+      renderExamUI();
+
+      activeExamTimer = setInterval(() => {
+        examState.remainingSeconds--;
+        persistDraft();
+        const timerText = document.getElementById('exam-timer-text');
+        const timerBox = document.getElementById('exam-timer-box');
+        if (timerText) {
+          timerText.textContent = formatDuration(examState.remainingSeconds);
+        }
+        if (timerBox && examState.remainingSeconds <= 30) {
+          timerBox.className = 'px-4 py-2 rounded-xl font-mono text-base font-extrabold border bg-rose-600 text-white border-rose-700 animate-pulse';
+        }
+        if (examState.remainingSeconds <= 0) {
+          finalizeExam(true);
+        }
+      }, 1000);
+    }
+
+    // ==================== XATOLAR TAHLILI (POST-TEST ANSWER REVIEW) ====================
+    function openAnswerReviewModal(test, result) {
+      const modalRoot = document.getElementById('modal-root');
+      let reviewFilter = 'all'; // 'all' | 'wrong' | 'correct'
+      const pct = result.percentage ?? Math.round((result.score / (result.total || 1)) * 100);
+      const passPct = test.passingScorePercent || 80;
+      const userAnswers = Array.isArray(result.answers) ? result.answers : [];
+
+      function renderReview() {
+        const items = test.questions
+          .map((q, idx) => {
+            const chosen = userAnswers[idx] !== undefined ? Number(userAnswers[idx]) : -1;
+            const isCorrect = chosen === Number(q.correctIndex);
+            return { q, idx, chosen, isCorrect };
+          })
+          .filter((item) => {
+            if (reviewFilter === 'wrong') return !item.isCorrect;
+            if (reviewFilter === 'correct') return item.isCorrect;
+            return true;
+          });
+
+        modalRoot.innerHTML = `
+          <div class="modal-backdrop">
+            <div class="modal-panel modal-panel-wide p-6 md:p-8">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">📊 Xatolar Tahlili — ${test.title}</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">O'quvchi: <b>${result.studentName}</b> • Sana: ${result.date} • Sarflangan vaqt: <b>${formatDuration(result.timeSpentSeconds)}</b></p>
+                </div>
+                <button id="close-review-modal" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+              </div>
+
+              <!-- Summary Banner -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div class="text-xs text-slate-400">Umumiy Ball</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-0.5">${result.score} / ${result.total} <span class="text-sm text-indigo-600">(${pct}%)</span></div>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+                  <div class="text-xs text-slate-400">Sarflangan Vaqt</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-0.5">⏱ ${formatDuration(result.timeSpentSeconds)}</div>
+                </div>
+                <div class="p-4 rounded-2xl ${pct >= passPct ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'} border flex flex-col justify-center">
+                  <div class="text-xs ${pct >= passPct ? 'text-emerald-700' : 'text-amber-700'} font-bold">
+                    ${pct >= passPct ? '🎓 QR Sertifikat ochildi!' : `O'tish bali: ${passPct}%`}
+                  </div>
+                  ${
+                    result.certNo
+                      ? `<button id="review-open-cert-btn" class="mt-2 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">
+                          Sertifikatni ko'rish
+                        </button>`
+                      : `<div class="text-[11px] text-slate-500 mt-1">Sertifikat uchun kamida ${passPct}% to'plang</div>`
+                  }
+                </div>
+              </div>
+
+              <!-- Filter Pills -->
+              <div class="flex flex-wrap gap-2 mb-4">
+                <button data-rf="all" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                  Barcha savollar (${test.questions.length})
+                </button>
+                <button data-rf="wrong" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'wrong' ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                  Faqat xatolar (${test.questions.length - result.score})
+                </button>
+                <button data-rf="correct" class="rf-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'correct' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">
+                  To'g'ri javoblar (${result.score})
+                </button>
+              </div>
+
+              <!-- Questions List -->
+              <div class="space-y-4">
+                ${
+                  items.length > 0
+                    ? items
+                        .map(
+                          ({ q, idx, chosen, isCorrect }) => `
+                        <div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50/30 border-emerald-200' : 'bg-rose-50/30 border-rose-200'} space-y-3">
+                          <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-sm text-slate-900">${idx + 1}. ${q.text}</div>
+                            <span class="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${
+                              isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                            }">
+                              ${isCorrect ? '✓ To\'g\'ri' : chosen === -1 ? '— Belgilanmagan' : '✕ Xato'}
+                            </span>
+                          </div>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            ${q.options
+                              .map((opt, oIdx) => {
+                                const isRightOpt = oIdx === Number(q.correctIndex);
+                                const isUserWrongOpt = oIdx === chosen && !isCorrect;
+                                let cls = 'bg-white border-slate-200 text-slate-700';
+                                let tag = '';
+                                if (isRightOpt) {
+                                  cls = 'bg-emerald-100/80 border-emerald-400 text-emerald-900 font-bold';
+                                  tag = '<span class="text-[10px] uppercase font-extrabold text-emerald-700">✓ To\'g\'ri</span>';
+                                } else if (isUserWrongOpt) {
+                                  cls = 'bg-rose-100/80 border-rose-400 text-rose-900 font-bold';
+                                  tag = '<span class="text-[10px] uppercase font-extrabold text-rose-700">✕ Sizning javob</span>';
+                                }
+                                return `
+                                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${cls}">
+                                  <span><b>${String.fromCharCode(65 + oIdx)}.</b> ${opt}</span>
+                                  ${tag}
+                                </div>`;
+                              })
+                              .join('')}
+                          </div>
+                          ${
+                            q.explanation
+                              ? `<div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-950">
+                                  <strong>💡 Izoh:</strong> ${q.explanation}
+                                </div>`
+                              : ''
+                          }
+                        </div>`
+                        )
+                        .join('')
+                    : '<div class="p-6 text-center text-xs text-slate-400">Ushbu toifada savollar yo\'q</div>'
+                }
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('close-review-modal').addEventListener('click', () => (modalRoot.innerHTML = ''));
+        document.querySelectorAll('.rf-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            reviewFilter = btn.dataset.rf;
+            renderReview();
+          });
+        });
+
+        const certBtn = document.getElementById('review-open-cert-btn');
+        if (certBtn) {
+          certBtn.addEventListener('click', () => openCertificateModal(test, result));
+        }
+      }
+
+      renderReview();
+    }
+
+    // ==================== QR-TASDIQLANGAN NATIJA SERTIFIKATI ====================
+    function openCertificateModal(test, result) {
+      const modalRoot = document.getElementById('modal-root');
+      const pct = result.percentage ?? Math.round((result.score / (result.total || 1)) * 100);
+      const certId = result.certNo || `CERT-${new Date().getFullYear()}-9001`;
+      const teacher = state.data.users.find((u) => u.id === test.teacherId);
+
       modalRoot.innerHTML = `
         <div class="modal-backdrop">
-          <div class="modal-panel p-6 md:p-8">
-            <div class="flex justify-between items-center pb-4 mb-5 border-b border-slate-200">
-              <h3 class="text-xl font-bold text-slate-900">${test.title}</h3>
-              <button id="close-take-test" class="w-8 h-8 rounded-lg bg-slate-100 font-bold">✕</button>
+          <div class="modal-panel max-w-2xl p-6">
+            <div id="printable-certificate" class="border-4 double border-indigo-900 rounded-2xl p-7 md:p-9 bg-gradient-to-br from-white via-indigo-50/30 to-slate-50 text-center space-y-5 relative">
+              <div class="flex items-center justify-between text-xs text-slate-400 font-mono">
+                <span>ID: ${certId}</span>
+                <span>EDUCONTROL MOCK-LAB</span>
+              </div>
+
+              <div class="space-y-1">
+                <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-indigo-900 text-white text-xl font-bold mb-1">◈</div>
+                <h2 class="text-2xl md:text-3xl font-extrabold tracking-widest text-indigo-950 uppercase">SERTIFIKAT</h2>
+                <p class="text-xs uppercase tracking-widest text-indigo-600 font-bold">Muvaffaqiyatli Mock Imtihon Natijasi Tasdiqnomasi</p>
+              </div>
+
+              <div class="py-2">
+                <p class="text-xs text-slate-500">Ushbu sertifikat egasi:</p>
+                <div class="text-2xl md:text-3xl font-extrabold text-slate-900 border-b-2 border-indigo-200 inline-block px-6 pb-1 mt-1">
+                  ${result.studentName}
+                </div>
+              </div>
+
+              <p class="text-sm text-slate-600 max-w-lg mx-auto leading-relaxed">
+                <strong>"${test.title}"</strong> (${test.difficulty || 'Intermediate'} daraja) mock imtihonini
+                <strong class="text-emerald-700">${result.score} / ${result.total} ball (${pct}%)</strong> natija bilan
+                <strong>${formatDuration(result.timeSpentSeconds)}</strong> vaqt ichida muvaffaqiyatli yakunladi.
+              </p>
+
+              <div class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-200 text-left">
+                <div class="space-y-1 text-xs text-slate-500">
+                  <div>Sana: <b class="text-slate-800">${result.date}</b></div>
+                  <div>Mas'ul o'qituvchi: <b class="text-slate-800">${teacher ? teacher.name : 'EDUCONTROL Akademiya'}</b></div>
+                  <div class="text-[11px] text-indigo-600 font-semibold">QR kod orqali haqiqiyligi tasdiqlangan</div>
+                </div>
+                <div class="p-2 bg-white rounded-xl border border-slate-200 shadow-sm">
+                  ${generateQrSvg(`${certId}|${result.studentName}|${test.title}|${pct}%|${result.date}`, 96)}
+                </div>
+              </div>
             </div>
-            <form id="submit-test-form" class="space-y-5">
-              ${test.questions
-                .map(
-                  (q, qIdx) => `
-                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <div class="font-bold text-sm text-slate-900">${qIdx + 1}. ${q.text}</div>
-                  <div class="space-y-1.5">
-                    ${q.options
-                      .map(
-                        (opt, oIdx) => `
-                      <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-indigo-400 text-sm">
-                        <input type="radio" name="ans-${qIdx}" value="${oIdx}" required />
-                        <span>${opt}</span>
-                      </label>`
-                      )
-                      .join('')}
-                  </div>
-                </div>`
-                )
-                .join('')}
-              <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">
-                Testni yakunlash va natijani ko'rish
+
+            <div class="flex gap-3 mt-5">
+              <button id="print-cert-btn" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
+                🖨️ Chop etish / PDF saqlash
               </button>
-            </form>
+              <button id="close-cert-btn" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl">
+                Yopish
+              </button>
+            </div>
           </div>
         </div>
       `;
 
-      document.getElementById('close-take-test').addEventListener('click', () => (modalRoot.innerHTML = ''));
-      document.getElementById('submit-test-form').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const answers = test.questions.map((_, idx) => {
-          const checked = document.querySelector(`input[name="ans-${idx}"]:checked`);
-          return checked ? Number(checked.value) : -1;
-        });
-        try {
-          const { result } = await api(`/api/tests/${test.id}/submit`, {
-            method: 'POST',
-            body: JSON.stringify({ studentId: state.user.id, answers })
-          });
-          modalRoot.innerHTML = '';
-          showToast(`Natija: ${result.score} / ${result.total} ball!`);
-          await loadState();
-        } catch (err) {
-          showToast(err.message, true);
-        }
-      });
+      document.getElementById('print-cert-btn').addEventListener('click', () => window.print());
+      document.getElementById('close-cert-btn').addEventListener('click', () => (modalRoot.innerHTML = ''));
     }
 
     function renderParentHome(container) {
@@ -3033,13 +3971,19 @@
       container.innerHTML = `
         <div class="mb-6">
           <h2 class="text-2xl font-bold text-slate-900">Ota-ona Kabineti — ${parent.name}</h2>
-          <p class="text-sm text-slate-500">Farzandlaringizning darsga qatnashishi va to'lov holati</p>
+          <p class="text-sm text-slate-500">Farzandlaringizning darsga qatnashishi, mock test natijalari va to'lov holati</p>
         </div>
         <div class="space-y-6">
           ${children
             .map((child) => {
               const fin = getStudentFinance(child);
               const att = state.data.attendanceRecords.filter((a) => a.studentId === child.id);
+              const childMocks = [];
+              state.data.tests.forEach((t) => {
+                const res = (t.results || []).find((r) => r.studentId === child.id);
+                if (res) childMocks.push({ test: t, result: res });
+              });
+
               return `
               <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
                 <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-3">
@@ -3051,6 +3995,30 @@
                     ${fin.isPaid ? 'To\'lov qilingan' : `Qarzdorlik: ${formatSom(fin.debt)}`}
                   </span>
                 </div>
+
+                ${
+                  childMocks.length > 0
+                    ? `<div>
+                        <div class="text-xs font-semibold text-slate-500 mb-2">Mock-Lab Imtihon Natijalari:</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          ${childMocks
+                            .map((m) => {
+                              const pct = m.result.percentage ?? Math.round((m.result.score / m.result.total) * 100);
+                              return `
+                              <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between text-xs">
+                                <div>
+                                  <div class="font-bold text-slate-900">${m.test.title}</div>
+                                  <div class="text-slate-500">⏱ ${formatDuration(m.result.timeSpentSeconds)} • ${m.result.date}</div>
+                                </div>
+                                <span class="font-extrabold text-indigo-700">${m.result.score}/${m.result.total} (${pct}%)</span>
+                              </div>`;
+                            })
+                            .join('')}
+                        </div>
+                      </div>`
+                    : ''
+                }
+
                 <div>
                   <div class="text-xs font-semibold text-slate-500 mb-2">So'nggi davomatlar:</div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -3138,4 +4106,4 @@
     loadState();
   </script>
 </body>
-</html> 
+</html>
