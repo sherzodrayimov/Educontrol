@@ -183,6 +183,38 @@
       animation: toastBar 3.6s linear forwards;
     }
 
+    .flashcard-scene {
+      perspective: 1100px;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 270px;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+
     @media print {
       body * {
         visibility: hidden;
@@ -240,6 +272,12 @@
 
     function todayISO() {
       return new Date().toISOString().slice(0, 10);
+    }
+
+    function futureDateISO(daysAhead) {
+      const d = new Date();
+      d.setDate(d.getDate() + Number(daysAhead || 0));
+      return d.toISOString().slice(0, 10);
     }
 
     function nowHHMM() {
@@ -621,12 +659,76 @@
           {
             id: 'tg1',
             recipient: 'Azizbek Tursunov ota-onasi',
-            type: 'To\'lov tasdiqlandi',
-            message: 'Hurmatli ota-ona! Farzandingiz Azizbek Tursunov uchun 650 000 so\'m to\'lov qabul qilindi.',
+            type: "To'lov tasdiqlandi",
+            message: "Hurmatli ota-ona! Farzandingiz Azizbek Tursunov uchun 650 000 so'm to'lov qabul qilindi.",
             status: 'Yuborildi (Local)',
             time: `${today} 10:15`
           }
-        ]
+        ],
+        homeworks: [
+          {
+            id: 'hw1',
+            title: 'IELTS Writing Task 2: Education & Technology Essay',
+            groupId: 'g1',
+            teacherId: 'u2',
+            description: "Kamida 250 ta so'zdan iborat opinion essay yozing. Kirish, 2 ta asosiy paragraf va xulosa bo'lishi shart.",
+            deadline: futureDateISO(2),
+            maxScore: 100,
+            createdAt: today,
+            submissions: [
+              {
+                studentId: 'u4',
+                studentName: 'Azizbek Tursunov',
+                answerText: 'In the modern digital era, technology has fundamentally reshaped how students access knowledge and collaborate in classrooms...',
+                linkUrl: 'https://docs.google.com/document/d/example-essay',
+                submittedAt: `${today} 11:20`,
+                score: 92,
+                feedback: "Struktura va akademik lug'at boyligi a'lo darajada! Xulosa qismini biroz ixchamlashtiring."
+              }
+            ]
+          },
+          {
+            id: 'hw2',
+            title: "Conditionals (Zero, First, Second, Third) Mashqlar To'plami",
+            groupId: 'g1',
+            teacherId: 'u2',
+            description: "Darsda o'tilgan shart ergash gaplar bo'yicha 15 ta gap tuzing va Google Docs yoki matn ko'rinishida topshiring.",
+            deadline: futureDateISO(4),
+            maxScore: 100,
+            createdAt: today,
+            submissions: []
+          },
+          {
+            id: 'hw3',
+            title: 'SAT Quadratic Equations & Functions Practice Set',
+            groupId: 'g3',
+            teacherId: 'u3',
+            description: 'Kvadrat funksiyalar grafigi va diskriminantga oid 20 ta misolning yechimlarini yuboring.',
+            deadline: futureDateISO(3),
+            maxScore: 100,
+            createdAt: today,
+            submissions: []
+          }
+        ],
+        customFlashcards: [
+          {
+            id: 'cf1',
+            studentId: 'u4',
+            topic: 'IELTS Vocabulary',
+            front: 'Ubiquitous (adj.)',
+            back: 'Hamma joyda uchraydigan, keng tarqalgan (found everywhere)',
+            explanation: 'Misol: Smartphones have become ubiquitous in modern society.'
+          },
+          {
+            id: 'cf2',
+            studentId: 'u4',
+            topic: 'Grammar Rule',
+            front: 'Third Conditional formulasi qanday?',
+            back: 'If + Past Perfect (had + V3), would have + V3',
+            explanation: "O'tmishda amalga oshmagan shart va uning natijasini ifodalash uchun ishlatiladi."
+          }
+        ],
+        flashcardProgress: {}
       };
     }
 
@@ -638,7 +740,12 @@
           localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(seeded));
           return seeded;
         }
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        const defaults = createSeedDatabase();
+        if (!Array.isArray(parsed.homeworks)) parsed.homeworks = defaults.homeworks;
+        if (!Array.isArray(parsed.customFlashcards)) parsed.customFlashcards = defaults.customFlashcards;
+        if (!parsed.flashcardProgress || typeof parsed.flashcardProgress !== 'object') parsed.flashcardProgress = {};
+        return parsed;
       } catch (e) {
         const seeded = createSeedDatabase();
         localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(seeded));
@@ -1079,6 +1186,100 @@
         return { log };
       }
 
+      if (method === 'POST' && cleanUrl === '/api/homeworks') {
+        const hw = {
+          id: makeId('hw'),
+          title: String(body.title || '').trim(),
+          groupId: body.groupId,
+          teacherId: body.teacherId,
+          description: String(body.description || '').trim(),
+          deadline: body.deadline || futureDateISO(3),
+          maxScore: Number(body.maxScore || 100),
+          createdAt: todayISO(),
+          submissions: []
+        };
+        if (!hw.title) throw new Error('Vazifa sarlavhasini kiriting');
+        db.homeworks.unshift(hw);
+        writeLocalDb(db);
+        return { homework: hw };
+      }
+
+      if (method === 'DELETE' && /^\/api\/homeworks\/[^/]+$/.test(cleanUrl)) {
+        const id = cleanUrl.split('/')[3];
+        db.homeworks = db.homeworks.filter((h) => h.id !== id);
+        writeLocalDb(db);
+        return { ok: true };
+      }
+
+      if (method === 'POST' && /^\/api\/homeworks\/[^/]+\/submit$/.test(cleanUrl)) {
+        const id = cleanUrl.split('/')[3];
+        const hw = db.homeworks.find((h) => h.id === id);
+        const student = db.users.find((u) => u.id === body.studentId);
+        if (!hw || !student) throw new Error("Vazifa yoki o'quvchi topilmadi");
+        const answerText = String(body.answerText || '').trim();
+        const linkUrl = String(body.linkUrl || '').trim();
+        if (!answerText && !linkUrl) throw new Error('Javob matni yoki havola kiriting!');
+
+        const existingIdx = hw.submissions.findIndex((s) => s.studentId === student.id);
+        const prev = existingIdx >= 0 ? hw.submissions[existingIdx] : {};
+        const submission = {
+          studentId: student.id,
+          studentName: student.name,
+          answerText,
+          linkUrl,
+          submittedAt: `${todayISO()} ${nowHHMM()}`,
+          score: prev.score ?? null,
+          feedback: prev.feedback || ''
+        };
+        if (existingIdx >= 0) hw.submissions[existingIdx] = submission;
+        else hw.submissions.unshift(submission);
+
+        writeLocalDb(db);
+        return { submission };
+      }
+
+      if (method === 'PATCH' && /^\/api\/homeworks\/[^/]+\/grade$/.test(cleanUrl)) {
+        const id = cleanUrl.split('/')[3];
+        const hw = db.homeworks.find((h) => h.id === id);
+        if (!hw) throw new Error('Vazifa topilmadi');
+        const sub = hw.submissions.find((s) => s.studentId === body.studentId);
+        if (!sub) throw new Error("O'quvchi javobi topilmadi");
+        const maxS = Number(hw.maxScore || 100);
+        const numScore = Math.max(0, Math.min(maxS, Number(body.score)));
+        if (Number.isNaN(numScore)) throw new Error("Ball noto'g'ri kiritildi");
+        sub.score = numScore;
+        sub.feedback = String(body.feedback || '').trim();
+        sub.gradedAt = `${todayISO()} ${nowHHMM()}`;
+        writeLocalDb(db);
+        return { submission: sub };
+      }
+
+      if (method === 'POST' && cleanUrl === '/api/flashcards/status') {
+        const { studentId, cardKey, status } = body;
+        if (!db.flashcardProgress[studentId]) db.flashcardProgress[studentId] = {};
+        db.flashcardProgress[studentId][cardKey] = {
+          status,
+          updatedAt: `${todayISO()} ${nowHHMM()}`
+        };
+        writeLocalDb(db);
+        return { ok: true };
+      }
+
+      if (method === 'POST' && cleanUrl === '/api/flashcards/custom') {
+        const card = {
+          id: makeId('cf'),
+          studentId: body.studentId,
+          topic: String(body.topic || "Shaxsiy lug'at").trim() || "Shaxsiy lug'at",
+          front: String(body.front || '').trim(),
+          back: String(body.back || '').trim(),
+          explanation: String(body.explanation || '').trim()
+        };
+        if (!card.front || !card.back) throw new Error("Old va orqa tomon matnini to'ldiring");
+        db.customFlashcards.unshift(card);
+        writeLocalDb(db);
+        return { card };
+      }
+
       throw new Error(`Noma'lum API yo'li: ${method} ${cleanUrl}`);
     }
 
@@ -1112,17 +1313,23 @@
       mockDifficultyFilter: 'all',
       mockSearch: '',
       leaderboardTestFilter: 'all',
-      loginSelectedRole: 'admin'
+      loginSelectedRole: 'admin',
+      flashcardFilter: 'all',
+      flashcardIndex: 0,
+      flashcardFlipped: false,
+      hwFilter: 'all',
+      selectedHwId: ''
     };
 
     const ROLE_MENUS = {
       admin: [
         { id: 'dashboard', label: 'Boshqaruv Paneli', icon: '📊' },
-        { id: 'groups_teachers', label: 'Guruhlar va O\'qituvchilar', icon: '🏫' },
+        { id: 'groups_teachers', label: "Guruhlar va O'qituvchilar", icon: '🏫' },
         { id: 'leads', label: 'Lidlar (CRM Voronka)', icon: '🎯' },
-        { id: 'students', label: 'O\'quvchilar va Cheklar', icon: '🎓' },
+        { id: 'students', label: "O'quvchilar va Cheklar", icon: '🎓' },
         { id: 'attendance', label: 'Davomat Nazorati', icon: '📋' },
-        { id: 'payroll', label: 'O\'qituvchilar Oyligi (KPI)', icon: '💼' },
+        { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
+        { id: 'payroll', label: "O'qituvchilar Oyligi (KPI)", icon: '💼' },
         { id: 'finance', label: 'Xarajatlar va Sof Foyda', icon: '💰' },
         { id: 'timetable', label: 'Guruhlar Jadvali', icon: '🗓️' },
         { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
@@ -1130,8 +1337,9 @@
         { id: 'telegram', label: 'Telegram Bot', icon: '✈️' }
       ],
       teacher: [
-        { id: 'teacher_home', label: 'Mening Guruhlarim', icon: '📚' },
+        { id: 'teacher_home', label: 'Mening Guruhlarim', icon: '🏫' },
         { id: 'attendance', label: 'Davomat Nazorati', icon: '📋' },
+        { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
         { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'payroll', label: 'Mening Oyligim (KPI)', icon: '💳' },
@@ -1140,13 +1348,16 @@
       student: [
         { id: 'student_home', label: 'Mening Profilim & ID', icon: '🪪' },
         { id: 'student_tests', label: 'Mock-Lab Testlar', icon: '✍️' },
+        { id: 'student_flashcards', label: 'Smart Flashcards', icon: '🧠' },
+        { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'timetable', label: 'Dars Jadvalim', icon: '🗓️' }
       ],
       parent: [
         { id: 'parent_home', label: 'Farzandim Nazorati', icon: '👨‍👩‍👧' },
+        { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
-        { id: 'parent_payments', label: 'To\'lovlar va Cheklar', icon: '🧾' },
+        { id: 'parent_payments', label: "To'lovlar va Cheklar", icon: '🧾' },
         { id: 'timetable', label: 'Dars Jadvali', icon: '🗓️' }
       ]
     };
@@ -1224,8 +1435,16 @@
       if (modalRoot) modalRoot.innerHTML = '';
     }
 
-    // Esc tugmasi va tashqi fonni bosganda modalni yopish
+    // Esc tugmasi va Space bilan Flashcard aylantirish
     document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && state.activeTab === 'student_flashcards' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+        const cardEl = document.getElementById('active-flashcard');
+        if (cardEl) {
+          e.preventDefault();
+          state.flashcardFlipped = !state.flashcardFlipped;
+          cardEl.classList.toggle('is-flipped', state.flashcardFlipped);
+        }
+      }
       if (e.key === 'Escape') {
         const modalRoot = document.getElementById('modal-root');
         if (modalRoot && modalRoot.innerHTML.trim() !== '') {
@@ -1701,6 +1920,12 @@
           break;
         case 'parent_home':
           renderParentHome(main);
+          break;
+        case 'student_flashcards':
+          renderSmartFlashcards(main);
+          break;
+        case 'homeworks':
+          renderHomeworksModule(main);
           break;
         case 'parent_payments':
           renderParentPayments(main);
@@ -4918,6 +5143,13 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
                 <button data-rf="correct" class="rf-btn edu-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'correct' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}">
                   To'g'ri javoblar (${result.score})
                 </button>
+                ${
+                  state.user && state.user.role === 'student' && test.questions.length - result.score > 0
+                    ? `<button type="button" id="review-go-flashcards-btn" class="edu-btn ml-auto px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+                        🧠 Xatolardan Flashcards mashqi →
+                      </button>`
+                    : ''
+                }
               </div>
 
               <div class="space-y-4">
@@ -5006,6 +5238,18 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
         const certBtn = document.getElementById('review-open-cert-btn');
         if (certBtn) {
           certBtn.addEventListener('click', () => openCertificateModal(test, result));
+        }
+
+        const goFcBtn = document.getElementById('review-go-flashcards-btn');
+        if (goFcBtn) {
+          goFcBtn.addEventListener('click', () => {
+            closeModal();
+            state.activeTab = 'student_flashcards';
+            state.flashcardFilter = 'mistakes';
+            state.flashcardIndex = 0;
+            state.flashcardFlipped = false;
+            render();
+          });
         }
       }
 
@@ -5211,6 +5455,791 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
           if (payment) openReceiptModal(payment);
         });
       });
+    }
+
+    // ==================== 15. SMART FLASHCARDS (XATOLARDAN AVTO-KARTOCHKA) ====================
+    function buildStudentFlashcards(studentId) {
+      const progressMap = (state.data.flashcardProgress && state.data.flashcardProgress[studentId]) || {};
+      const cards = [];
+
+      state.data.tests.forEach((t) => {
+        const res = (t.results || []).find((r) => r.studentId === studentId);
+        if (!res || !Array.isArray(res.answers)) return;
+        t.questions.forEach((q, idx) => {
+          const chosen = Number(res.answers[idx]);
+          if (chosen !== Number(q.correctIndex)) {
+            const key = `mistake_${t.id}_${idx}`;
+            const wrongOptText =
+              chosen >= 0 && q.options[chosen]
+                ? `${String.fromCharCode(65 + chosen)}) ${q.options[chosen]}`
+                : 'Javob belgilanmagan';
+            cards.push({
+              cardKey: key,
+              source: 'mistakes',
+              sourceLabel: `Mock xato: ${t.title}`,
+              topic: q.topic || 'Umumiy',
+              front: q.text,
+              wrongHint: `Sizning javobingiz: ${wrongOptText}`,
+              back: `${String.fromCharCode(65 + Number(q.correctIndex))}) ${q.options[q.correctIndex]}`,
+              explanation: q.explanation || "Ushbu savolning to'g'ri javobini eslab qoling.",
+              status: progressMap[key]?.status || 'new'
+            });
+          }
+        });
+      });
+
+      (state.data.customFlashcards || [])
+        .filter((c) => !c.studentId || c.studentId === studentId || c.studentId === 'u4')
+        .forEach((c) => {
+          const key = `custom_${c.id}`;
+          cards.push({
+            cardKey: key,
+            source: 'vocab',
+            sourceLabel: "Akademik lug'at & qoida",
+            topic: c.topic || 'Vocabulary',
+            front: c.front,
+            wrongHint: '',
+            back: c.back,
+            explanation: c.explanation || '',
+            status: progressMap[key]?.status || 'new'
+          });
+        });
+
+      return cards;
+    }
+
+    function renderSmartFlashcards(container) {
+      const studentId = state.user.id;
+      const allCards = buildStudentFlashcards(studentId);
+      const knownCount = allCards.filter((c) => c.status === 'known').length;
+      const reviewCount = allCards.filter((c) => c.status === 'review').length;
+      const mistakeCount = allCards.filter((c) => c.source === 'mistakes').length;
+      const masteryPct = allCards.length > 0 ? Math.round((knownCount / allCards.length) * 100) : 0;
+
+      const filtered = allCards.filter((c) => {
+        if (state.flashcardFilter === 'mistakes') return c.source === 'mistakes';
+        if (state.flashcardFilter === 'review') return c.status === 'review';
+        if (state.flashcardFilter === 'known') return c.status === 'known';
+        if (state.flashcardFilter === 'vocab') return c.source === 'vocab';
+        return true;
+      });
+
+      if (state.flashcardIndex >= filtered.length) {
+        state.flashcardIndex = 0;
+      }
+      const currentCard = filtered[state.flashcardIndex] || null;
+
+      container.innerHTML = `
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">🧠 Smart Flashcards</h2>
+            <p class="text-sm text-slate-500">Mock-Lab xatolaringizdan avtomatik yaratilgan interaktiv aylanadigan kartochkalar</p>
+          </div>
+          <button id="open-add-fc-btn" class="edu-btn px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow">
+            + Yangi kartochka qo'shish
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mb-6">
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Jami Kartochkalar</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-0.5">${allCards.length} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-rose-500">Mock Xatolardan</div>
+            <div class="text-2xl font-extrabold text-rose-600 mt-0.5">${mistakeCount} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-amber-500">Qayta Takrorlash</div>
+            <div class="text-2xl font-extrabold text-amber-600 mt-0.5">${reviewCount} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-emerald-600">Yod Olingan (Bildim)</div>
+            <div class="text-2xl font-extrabold text-emerald-600 mt-0.5">${knownCount} ta (${masteryPct}%)</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 mb-6">
+          ${[
+            { key: 'all', label: `Barchasi (${allCards.length})` },
+            { key: 'mistakes', label: `⚠️ Xatolardan (${mistakeCount})` },
+            { key: 'review', label: `🔄 Qayta takrorlash (${reviewCount})` },
+            { key: 'known', label: `✅ Bildim (${knownCount})` },
+            { key: 'vocab', label: "📖 Lug'at & Qoidalar" }
+          ]
+            .map(
+              (f) => `
+            <button data-fc-filter="${f.key}" class="fc-filter-btn edu-btn px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                state.flashcardFilter === f.key
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+              }">${f.label}</button>`
+            )
+            .join('')}
+        </div>
+
+        ${
+          currentCard
+            ? `<div class="max-w-2xl mx-auto space-y-5">
+                <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>Kartochka ${state.flashcardIndex + 1} / ${filtered.length}</span>
+                  <span>Klaviatura: <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded">Space</kbd> aylantirish</span>
+                </div>
+
+                <div class="flashcard-scene">
+                  <div id="active-flashcard" class="flashcard-inner ${state.flashcardFlipped ? 'is-flipped' : ''}">
+                    <div class="flashcard-face bg-white p-6 sm:p-8 border-2 border-slate-200 shadow-lg">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                          currentCard.source === 'mistakes'
+                            ? 'bg-rose-100 text-rose-700'
+                            : 'bg-indigo-100 text-indigo-700'
+                        }">
+                          ${currentCard.topic} • ${currentCard.sourceLabel}
+                        </span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                          currentCard.status === 'known'
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : currentCard.status === 'review'
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-slate-100 text-slate-600'
+                        }">
+                          ${
+                            currentCard.status === 'known'
+                              ? '✅ Bildim'
+                              : currentCard.status === 'review'
+                              ? '🔄 Takrorlanmoqda'
+                              : '🆕 Yangi'
+                          }
+                        </span>
+                      </div>
+
+                      <div class="my-6 text-center space-y-3">
+                        <div class="text-xs uppercase tracking-widest text-slate-400 font-bold">Savol / Atama</div>
+                        <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-relaxed">
+                          ${currentCard.front}
+                        </div>
+                        ${
+                          currentCard.wrongHint
+                            ? `<div class="inline-block px-3 py-1 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                                ${currentCard.wrongHint}
+                              </div>`
+                            : ''
+                        }
+                      </div>
+
+                      <div class="text-center text-xs font-bold text-indigo-600">
+                        🔄 Javobni ko'rish uchun kartochkani bosing
+                      </div>
+                    </div>
+
+                    <div class="flashcard-face flashcard-back bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900 text-white p-6 sm:p-8 border-2 border-indigo-500/40 shadow-xl">
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="px-2.5 py-1 rounded-full bg-white/10 text-indigo-200 font-bold">✅ To'g'ri javob va izoh</span>
+                        <span class="text-indigo-300 font-mono">${currentCard.topic}</span>
+                      </div>
+
+                      <div class="my-5 text-center space-y-3">
+                        <div class="text-lg sm:text-2xl font-extrabold text-emerald-300 leading-snug">
+                          ${currentCard.back}
+                        </div>
+                        ${
+                          currentCard.explanation
+                            ? `<div class="p-3.5 rounded-2xl bg-white/10 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                                💡 ${currentCard.explanation}
+                              </div>`
+                            : ''
+                        }
+                      </div>
+
+                      <div class="text-center text-xs text-indigo-300">
+                        Pastdagi tugmalar orqali o'zlashtirish holatini belgilang
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button type="button" id="fc-prev-btn" class="edu-btn py-3 px-4 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold">
+                    ← Oldingi kartochka
+                  </button>
+                  <button type="button" id="fc-review-btn" class="edu-btn py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-extrabold shadow">
+                    🔄 Qayta takrorlash
+                  </button>
+                  <button type="button" id="fc-known-btn" class="edu-btn py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow">
+                    ✅ Bildim
+                  </button>
+                </div>
+              </div>`
+            : `<div class="bg-white p-10 rounded-2xl border border-slate-200 text-center space-y-2">
+                <div class="text-3xl">🎉</div>
+                <div class="font-bold text-slate-900">Ushbu bo'limda kartochkalar topilmadi</div>
+                <p class="text-xs text-slate-500">Boshqa filtrni tanlang yoki yangi kartochka qo'shing.</p>
+              </div>`
+        }
+      `;
+
+      document.getElementById('open-add-fc-btn').addEventListener('click', openAddFlashcardModal);
+
+      document.querySelectorAll('.fc-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.flashcardFilter = btn.dataset.fcFilter;
+          state.flashcardIndex = 0;
+          state.flashcardFlipped = false;
+          render();
+        });
+      });
+
+      const cardEl = document.getElementById('active-flashcard');
+      if (cardEl && currentCard) {
+        cardEl.addEventListener('click', () => {
+          state.flashcardFlipped = !state.flashcardFlipped;
+          cardEl.classList.toggle('is-flipped', state.flashcardFlipped);
+        });
+
+        document.getElementById('fc-prev-btn').addEventListener('click', () => {
+          state.flashcardIndex = (state.flashcardIndex - 1 + filtered.length) % filtered.length;
+          state.flashcardFlipped = false;
+          render();
+        });
+
+        const markCard = async (status) => {
+          try {
+            await api('/api/flashcards/status', {
+              method: 'POST',
+              body: JSON.stringify({
+                studentId,
+                cardKey: currentCard.cardKey,
+                status
+              })
+            });
+            showToast(
+              status === 'known'
+                ? "✅ Kartochka 'Bildim' ro'yxatiga qo'shildi!"
+                : '🔄 Kartochka qayta takrorlashga belgilandi'
+            );
+            state.flashcardFlipped = false;
+            if (filtered.length > 1) {
+              state.flashcardIndex = (state.flashcardIndex + 1) % filtered.length;
+            }
+            await loadState();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+
+        document.getElementById('fc-review-btn').addEventListener('click', () => markCard('review'));
+        document.getElementById('fc-known-btn').addEventListener('click', () => markCard('known'));
+      }
+    }
+
+    function openAddFlashcardModal() {
+      const modalRoot = document.getElementById('modal-root');
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-panel max-w-md p-6">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+              <h3 class="text-lg font-bold text-slate-900">+ Yangi Smart Flashcard</h3>
+              <button id="close-fc-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+            </div>
+            <form id="add-fc-form" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Mavzu / Kategoriya</label>
+                <input id="fc-topic" value="IELTS Vocabulary" required class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Old tomoni (So'z yoki savol) *</label>
+                <input id="fc-front" required placeholder="Masalan: Mitigate (verb)" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Orqa tomoni (Tarjima yoki javob) *</label>
+                <input id="fc-back" required placeholder="Masalan: Yumshatmoq, kamaytirmoq (make less severe)" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Qo'shimcha misol / izoh</label>
+                <textarea id="fc-exp" rows="2" placeholder="Gap ichida ishlatilishi..." class="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl"></textarea>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-fc-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-xl">Saqlash</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      document.getElementById('close-fc-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-fc-btn').addEventListener('click', closeModal);
+      document.getElementById('add-fc-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/flashcards/custom', {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId: state.user.id,
+              topic: document.getElementById('fc-topic').value,
+              front: document.getElementById('fc-front').value,
+              back: document.getElementById('fc-back').value,
+              explanation: document.getElementById('fc-exp').value
+            })
+          });
+          closeModal();
+          showToast("Yangi kartochka qo'shildi!");
+          await loadState();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+
+    // ==================== 16. UY VAZIFALARI (HOMEWORK TRACKER) ====================
+    function renderHomeworksModule(container) {
+      const role = state.user.role;
+      const allHomeworks = state.data.homeworks || [];
+      const today = todayISO();
+
+      if (role === 'student') {
+        const student = state.data.users.find((u) => u.id === state.user.id) || state.user;
+        const myHomeworks = allHomeworks.filter((h) => h.groupId === student.groupId);
+
+        const filteredHw = myHomeworks.filter((hw) => {
+          const sub = (hw.submissions || []).find((s) => s.studentId === student.id);
+          if (state.hwFilter === 'pending') return !sub;
+          if (state.hwFilter === 'graded') return sub && sub.score !== null && sub.score !== undefined;
+          return true;
+        });
+
+        container.innerHTML = `
+          <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900">📚 Mening Uy Vazifalarim</h2>
+              <p class="text-sm text-slate-500">Topshiriqlarni matn yoki havola ko'rinishida yuboring va 100 ballik baholarni kuzating</p>
+            </div>
+            <div class="flex gap-1.5">
+              ${[
+                { k: 'all', l: `Barchasi (${myHomeworks.length})` },
+                { k: 'pending', l: 'Topshirilmagan' },
+                { k: 'graded', l: 'Baholangan' }
+              ]
+                .map(
+                  (f) => `
+                <button data-hw-f="${f.k}" class="hw-filter-btn edu-btn px-3 py-1.5 rounded-xl text-xs font-bold ${
+                    state.hwFilter === f.k ? 'bg-indigo-600 text-white' : 'bg-white border border-slate-200 text-slate-700'
+                  }">${f.l}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            ${
+              filteredHw.length > 0
+                ? filteredHw
+                    .map((hw) => {
+                      const sub = (hw.submissions || []).find((s) => s.studentId === student.id);
+                      const teacher = state.data.users.find((u) => u.id === hw.teacherId);
+                      const isOverdue = !sub && hw.deadline < today;
+                      const isGraded = sub && sub.score !== null && sub.score !== undefined;
+
+                      return `
+                      <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                        <div class="space-y-2.5">
+                          <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                              isGraded
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : sub
+                                ? 'bg-sky-100 text-sky-700'
+                                : isOverdue
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }">
+                              ${
+                                isGraded
+                                  ? `✅ Baholangan: ${sub.score} / ${hw.maxScore} ball`
+                                  : sub
+                                  ? '⏳ Tekshirilmoqda'
+                                  : isOverdue
+                                  ? "⚠️ Muddati o'tgan"
+                                  : '📌 Topshirilmagan'
+                              }
+                            </span>
+                            <span class="text-xs font-bold ${isOverdue ? 'text-rose-600' : 'text-slate-500'}">
+                              📅 Muddat: ${hw.deadline}
+                            </span>
+                          </div>
+
+                          <h3 class="font-bold text-lg text-slate-900">${hw.title}</h3>
+                          <p class="text-xs text-slate-600 leading-relaxed">${hw.description}</p>
+                          <div class="text-[11px] text-slate-400">O'qituvchi: <b>${teacher ? teacher.name : "O'qituvchi"}</b></div>
+
+                          ${
+                            sub
+                              ? `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+                                  <div class="flex justify-between text-slate-500">
+                                    <span>Sizning javobingiz:</span>
+                                    <span>${sub.submittedAt}</span>
+                                  </div>
+                                  ${sub.answerText ? `<div class="text-slate-800 font-medium">${sub.answerText}</div>` : ''}
+                                  ${
+                                    sub.linkUrl
+                                      ? `<a href="${sub.linkUrl}" target="_blank" rel="noopener" class="inline-block text-indigo-600 font-bold underline">🔗 Biriktirilgan havolani ochish</a>`
+                                      : ''
+                                  }
+                                  ${
+                                    sub.feedback
+                                      ? `<div class="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                                          <strong>💬 O'qituvchi izohi:</strong> ${sub.feedback}
+                                        </div>`
+                                      : ''
+                                  }
+                                </div>`
+                              : ''
+                          }
+                        </div>
+
+                        <button data-submit-hw="${hw.id}" class="open-hw-submit-btn edu-btn w-full py-2.5 ${
+                          sub ? 'bg-slate-900 hover:bg-indigo-600' : 'bg-indigo-600 hover:bg-indigo-700'
+                        } text-white text-xs font-bold rounded-xl shadow-sm transition">
+                          ${sub ? '✏️ Javobni tahrirlash / qayta yuborish' : '📤 Vazifani topshirish'}
+                        </button>
+                      </div>`;
+                    })
+                    .join('')
+                : '<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">Uy vazifalari topilmadi</div>'
+            }
+          </div>
+        `;
+
+        document.querySelectorAll('.hw-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.hwFilter = btn.dataset.hwF;
+            render();
+          });
+        });
+
+        document.querySelectorAll('.open-hw-submit-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const hw = allHomeworks.find((h) => h.id === btn.dataset.submitHw);
+            if (hw) openStudentHomeworkModal(hw, student);
+          });
+        });
+        return;
+      }
+
+      if (role === 'parent') {
+        const parent = state.data.users.find((u) => u.id === state.user.id) || state.user;
+        const children = state.data.users.filter((u) => u.role === 'student' && (parent.childIds || ['u4', 'u5']).includes(u.id));
+
+        container.innerHTML = `
+          <div class="mb-6">
+            <h2 class="text-2xl font-bold text-slate-900">📚 Farzandlarim Uy Vazifalari</h2>
+            <p class="text-sm text-slate-500">Topshirilgan uy vazifalari va o'qituvchilar qo'ygan 100 ballik baholar</p>
+          </div>
+          <div class="space-y-6">
+            ${children
+              .map((child) => {
+                const childHws = allHomeworks.filter((h) => h.groupId === child.groupId);
+                return `
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                  <h3 class="font-bold text-lg text-slate-900">${child.name}</h3>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${
+                      childHws.length > 0
+                        ? childHws
+                            .map((hw) => {
+                              const sub = (hw.submissions || []).find((s) => s.studentId === child.id);
+                              const isGraded = sub && sub.score !== null && sub.score !== undefined;
+                              return `
+                              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                                <div class="flex justify-between font-bold">
+                                  <span class="text-slate-900">${hw.title}</span>
+                                  <span class="${isGraded ? 'text-emerald-600' : sub ? 'text-sky-600' : 'text-rose-600'}">
+                                    ${isGraded ? `${sub.score}/${hw.maxScore} ball` : sub ? 'Topshirgan' : 'Topshirmagan'}
+                                  </span>
+                                </div>
+                                <div class="text-slate-500">Muddat: ${hw.deadline}</div>
+                                ${sub?.feedback ? `<div class="text-emerald-800 bg-emerald-50 p-2 rounded-lg">💬 ${sub.feedback}</div>` : ''}
+                              </div>`;
+                            })
+                            .join('')
+                        : '<div class="text-xs text-slate-400">Vazifalar mavjud emas</div>'
+                    }
+                  </div>
+                </div>`;
+              })
+              .join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const availableGroups =
+        role === 'teacher'
+          ? state.data.groups.filter((g) => g.teacherId === state.user.id)
+          : state.data.groups;
+      const visibleHomeworks =
+        role === 'teacher'
+          ? allHomeworks.filter((h) => availableGroups.some((g) => g.id === h.groupId))
+          : allHomeworks;
+
+      container.innerHTML = `
+        <div class="mb-6">
+          <h2 class="text-2xl font-bold text-slate-900">📚 Uy Vazifalari (Homework Tracker)</h2>
+          <p class="text-sm text-slate-500">Guruhlarga topshiriq va muddat belgilang, o'quvchi javoblarini 100 ballik tizimda baholang</p>
+        </div>
+
+        <form id="create-hw-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm mb-6 space-y-4">
+          <h3 class="font-bold text-slate-900">+ Yangi Uy Vazifasi Berish</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input id="hw-title" placeholder="Vazifa mavzusi *" required class="sm:col-span-2 px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+            <select id="hw-group" class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl">
+              ${availableGroups.map((g) => `<option value="${g.id}">${g.name}</option>`).join('')}
+            </select>
+            <input id="hw-deadline" type="date" value="${futureDateISO(3)}" required class="px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="hw-desc" placeholder="Topshiriq sharti va talablari *" required class="flex-1 px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+            <button type="submit" class="edu-btn px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow shrink-0">
+              Vazifani e'lon qilish
+            </button>
+          </div>
+        </form>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          ${visibleHomeworks
+            .map((hw) => {
+              const grp = state.data.groups.find((g) => g.id === hw.groupId);
+              const groupStudents = state.data.users.filter((u) => u.role === 'student' && u.groupId === hw.groupId);
+              const subCount = (hw.submissions || []).length;
+              const gradedCount = (hw.submissions || []).filter((s) => s.score !== null && s.score !== undefined).length;
+
+              return `
+              <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${grp ? grp.name : 'Guruh'}</span>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-semibold text-slate-500">📅 Muddat: <b>${hw.deadline}</b></span>
+                      <button data-del-hw="${hw.id}" class="del-hw-btn px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold">✕</button>
+                    </div>
+                  </div>
+                  <h3 class="font-bold text-lg text-slate-900">${hw.title}</h3>
+                  <p class="text-xs text-slate-600 leading-relaxed">${hw.description}</p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs text-slate-500">
+                    Topshirdi: <b class="text-slate-900">${subCount} / ${groupStudents.length}</b> • Baholandi: <b class="text-emerald-600">${gradedCount}</b>
+                  </div>
+                  <button data-grade-hw="${hw.id}" class="open-grade-hw-btn edu-btn px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold transition">
+                    ✍️ Javoblarni tekshirish va baholash
+                  </button>
+                </div>
+              </div>`;
+            })
+            .join('')}
+        </div>
+      `;
+
+      document.getElementById('create-hw-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api('/api/homeworks', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: document.getElementById('hw-title').value,
+              groupId: document.getElementById('hw-group').value,
+              teacherId: state.user.id,
+              deadline: document.getElementById('hw-deadline').value,
+              description: document.getElementById('hw-desc').value,
+              maxScore: 100
+            })
+          });
+          showToast('Yangi uy vazifasi guruhga yuborildi!');
+          await loadState();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+
+      document.querySelectorAll('.del-hw-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/homeworks/${btn.dataset.delHw}`, { method: 'DELETE' });
+            showToast("Uy vazifasi o'chirildi");
+            await loadState();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      });
+
+      document.querySelectorAll('.open-grade-hw-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hw = allHomeworks.find((h) => h.id === btn.dataset.gradeHw);
+          if (hw) openTeacherGradeHomeworkModal(hw);
+        });
+      });
+    }
+
+    function openStudentHomeworkModal(hw, student) {
+      const existing = (hw.submissions || []).find((s) => s.studentId === student.id) || {};
+      const modalRoot = document.getElementById('modal-root');
+
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop">
+          <div class="modal-panel max-w-lg p-6">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+              <div>
+                <h3 class="text-lg font-bold text-slate-900">📤 Vazifani Topshirish</h3>
+                <p class="text-xs text-slate-500">${hw.title} (Muddat: ${hw.deadline})</p>
+              </div>
+              <button id="close-hw-sub-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+            </div>
+
+            <form id="student-hw-submit-form" class="space-y-4">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <b>Topshiriq sharti:</b> ${hw.description}
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Javob matni *</label>
+                <textarea id="hw-ans-text" rows="5" placeholder="Vazifa javobini shu yerga yozing..." class="w-full p-3 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-600 focus:outline-none">${existing.answerText || ''}</textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Havola (Google Docs, GitHub, Drive — ixtiyoriy)</label>
+                <input id="hw-ans-link" type="url" value="${existing.linkUrl || ''}" placeholder="https://..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl" />
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" id="cancel-hw-sub-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
+                <button type="submit" class="edu-btn px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow">Yuborish</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('close-hw-sub-modal').addEventListener('click', closeModal);
+      document.getElementById('cancel-hw-sub-btn').addEventListener('click', closeModal);
+      document.getElementById('student-hw-submit-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await api(`/api/homeworks/${hw.id}/submit`, {
+            method: 'POST',
+            body: JSON.stringify({
+              studentId: student.id,
+              answerText: document.getElementById('hw-ans-text').value,
+              linkUrl: document.getElementById('hw-ans-link').value
+            })
+          });
+          closeModal();
+          showToast('Uy vazifasi muvaffaqiyatli topshirildi!');
+          await loadState();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    }
+
+    function openTeacherGradeHomeworkModal(hw) {
+      const modalRoot = document.getElementById('modal-root');
+      const groupStudents = state.data.users.filter((u) => u.role === 'student' && u.groupId === hw.groupId);
+
+      function renderGradeModal() {
+        const freshHw = (state.data.homeworks || []).find((h) => h.id === hw.id) || hw;
+        modalRoot.innerHTML = `
+          <div class="modal-backdrop">
+            <div class="modal-panel modal-panel-wide p-6 md:p-8">
+              <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">✍️ Javoblarni Baholash (100 ballik tizim)</h3>
+                  <p class="text-xs text-slate-500">${freshHw.title} • Muddat: ${freshHw.deadline}</p>
+                </div>
+                <button id="close-grade-hw-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-600">✕</button>
+              </div>
+
+              <div class="space-y-4">
+                ${groupStudents
+                  .map((st) => {
+                    const sub = (freshHw.submissions || []).find((s) => s.studentId === st.id);
+                    return `
+                    <div class="p-4 rounded-2xl border ${sub ? 'bg-slate-50 border-slate-200' : 'bg-slate-50/50 border-slate-200/70'} space-y-3">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span class="font-bold text-sm text-slate-900">${st.name}</span>
+                          <span class="text-xs text-slate-400 ml-2">${st.phone || ''}</span>
+                        </div>
+                        ${
+                          sub
+                            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${
+                                sub.score !== null && sub.score !== undefined
+                                  ? 'bg-emerald-100 text-emerald-700'
+                                  : 'bg-sky-100 text-sky-700'
+                              }">
+                                ${sub.score !== null && sub.score !== undefined ? `✅ Baho: ${sub.score}/${freshHw.maxScore}` : `📥 Topshirdi: ${sub.submittedAt}`}
+                              </span>`
+                            : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Topshirilmagan</span>'
+                        }
+                      </div>
+
+                      ${
+                        sub
+                          ? `<div class="p-3 rounded-xl bg-white border border-slate-200 text-xs space-y-2">
+                              ${sub.answerText ? `<div class="text-slate-800 whitespace-pre-line">${sub.answerText}</div>` : ''}
+                              ${
+                                sub.linkUrl
+                                  ? `<a href="${sub.linkUrl}" target="_blank" rel="noopener" class="inline-block text-indigo-600 font-bold underline">🔗 O'quvchi havolasini ochish</a>`
+                                  : ''
+                              }
+                            </div>
+                            <form data-grade-st="${st.id}" class="grade-sub-form grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1">
+                              <div class="sm:col-span-3">
+                                <input name="score" type="number" min="0" max="${freshHw.maxScore}" value="${sub.score ?? 90}" required placeholder="Ball (0-100)" class="w-full px-3 py-2 text-xs font-bold border border-slate-300 rounded-xl bg-white" />
+                              </div>
+                              <div class="sm:col-span-6">
+                                <input name="feedback" value="${sub.feedback || ''}" placeholder="O'qituvchi izohi (ixtiyoriy)..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white" />
+                              </div>
+                              <div class="sm:col-span-3">
+                                <button type="submit" class="edu-btn w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl">
+                                  Saqlash
+                                </button>
+                              </div>
+                            </form>`
+                          : ''
+                      }
+                    </div>`;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('close-grade-hw-modal').addEventListener('click', closeModal);
+
+        document.querySelectorAll('.grade-sub-form').forEach((form) => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(form);
+            try {
+              await api(`/api/homeworks/${freshHw.id}/grade`, {
+                method: 'PATCH',
+                body: JSON.stringify({
+                  studentId: form.dataset.gradeSt,
+                  score: fd.get('score'),
+                  feedback: fd.get('feedback')
+                })
+              });
+              showToast('Baho va izoh saqlandi!');
+              await loadState();
+              renderGradeModal();
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+        });
+      }
+
+      renderGradeModal();
     }
 
     // Ilovani ishga tushirish
