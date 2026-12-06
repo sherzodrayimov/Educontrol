@@ -459,24 +459,28 @@
             passingScorePercent: 80,
             questions: [
               {
+                topic: 'Grammar',
                 text: 'Choose the correct form: By the time we arrived, the lecture ___.',
                 options: ['already started', 'had already started', 'has already started', 'was starting'],
                 correctIndex: 1,
                 explanation: 'O\'tmishdagi boshqa bir harakatdan (arrived) oldin tugallangan ish-harakat uchun Past Perfect (had + V3) ishlatiladi.'
               },
               {
+                topic: 'Vocabulary',
                 text: 'Which word is closest in meaning to "ubiquitous"?',
                 options: ['Rare', 'Everywhere', 'Temporary', 'Hidden'],
                 correctIndex: 1,
                 explanation: '"Ubiquitous" — hamma joyda uchraydigan, keng tarqalgan (found everywhere) degan ma\'noni anglatadi.'
               },
               {
+                topic: 'Grammar',
                 text: 'If she ___ harder, she would have passed the exam.',
                 options: ['studied', 'studies', 'had studied', 'would study'],
                 correctIndex: 2,
                 explanation: 'Third Conditional (o\'tmishdagi amalga oshmagan shart): If + Past Perfect (had studied), would have + V3.'
               },
               {
+                topic: 'Grammar',
                 text: 'Neither the teacher nor the students ___ aware of the schedule change.',
                 options: ['was', 'were', 'is', 'has been'],
                 correctIndex: 1,
@@ -520,18 +524,21 @@
             passingScorePercent: 80,
             questions: [
               {
+                topic: 'Algebra',
                 text: 'If 3x + 7 = 22, what is the value of 6x - 5?',
                 options: ['20', '25', '30', '35'],
                 correctIndex: 1,
                 explanation: '3x = 15 → x = 5. Shunda 6(5) - 5 = 30 - 5 = 25 ga teng.'
               },
               {
+                topic: 'Linear Functions',
                 text: 'A line passes through (2, 5) and (4, 11). What is its slope?',
                 options: ['2', '3', '4', '6'],
                 correctIndex: 1,
                 explanation: 'Burchak koeffitsiyenti m = (y2 - y1) / (x2 - x1) = (11 - 5) / (4 - 2) = 6 / 2 = 3.'
               },
               {
+                topic: 'Quadratics',
                 text: 'If f(x) = x² - 4x + 7, what is the minimum value of f(x)?',
                 options: ['2', '3', '4', '7'],
                 correctIndex: 1,
@@ -970,6 +977,7 @@
           durationMinutes: Number(body.durationMinutes || 15),
           passingScorePercent: Number(body.passingScorePercent || 80),
           questions: (body.questions || []).map((q) => ({
+            topic: String(q.topic || 'Umumiy').trim() || 'Umumiy',
             text: String(q.text || '').trim(),
             options: q.options || [],
             correctIndex: Number(q.correctIndex || 0),
@@ -3147,23 +3155,215 @@
       });
     }
 
+    function parseBulkQuestions(rawText) {
+      const lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (lines.length === 0) return [];
+
+      // 1-usul: CSV / Excel (Tab, | yoki ;) jadval formatini tekshirish
+      const isTableFormat = lines.some(
+        (l) => !/^[A-Da-d][\)\.]\s/.test(l) && (l.includes('\t') || l.includes('|') || (l.match(/;/g) || []).length >= 5)
+      );
+
+      if (isTableFormat) {
+        const parsedTable = [];
+        lines.forEach((line, idx) => {
+          const delim = line.includes('\t') ? '\t' : line.includes('|') ? '|' : ';';
+          const cols = line.split(delim).map((c) => c.trim().replace(/^["']|["']$/g, ''));
+          if (cols.length < 6) return;
+          if (idx === 0 && /^(mavzu|topic|savol|question)$/i.test(cols[0])) return;
+
+          let topic = 'Umumiy';
+          let text = '';
+          let opts = [];
+          let ansRaw = '';
+          let explanation = '';
+
+          if (cols.length >= 7) {
+            [topic, text, opts[0], opts[1], opts[2], opts[3], ansRaw, explanation] = cols;
+          } else {
+            [text, opts[0], opts[1], opts[2], opts[3], ansRaw] = cols;
+          }
+
+          if (!text || !opts[0] || !opts[1]) return;
+          const cleanAns = String(ansRaw || 'A').trim().toUpperCase();
+          const ansMap = { A: 0, '1': 0, B: 1, '2': 1, C: 2, '3': 2, D: 3, '4': 3 };
+          const correctIndex = ansMap[cleanAns] !== undefined ? ansMap[cleanAns] : 0;
+
+          parsedTable.push({
+            topic: topic || 'Umumiy',
+            text,
+            options: [opts[0] || '', opts[1] || '', opts[2] || '—', opts[3] || '—'],
+            correctIndex,
+            explanation: explanation || ''
+          });
+        });
+        if (parsedTable.length > 0) return parsedTable;
+      }
+
+      // 2-usul: Oddiy matn (Word / Telegram) formatini tahlil qilish
+      const questions = [];
+      let current = null;
+      let pendingTopic = '';
+
+      const letterToIdx = { A: 0, B: 1, C: 2, D: 3 };
+      const numToIdx = { '1': 0, '2': 1, '3': 2, '4': 3 };
+
+      for (const line of lines) {
+        const topicMatch = line.match(/^(?:mavzu|topic|bo['‘’]?lim|section)\s*[:=\-]\s*(.+)$/i);
+        if (topicMatch) {
+          if (current && !current.options.some(Boolean)) {
+            current.topic = topicMatch[1].trim();
+          } else {
+            pendingTopic = topicMatch[1].trim();
+          }
+          continue;
+        }
+
+        const ansMatch = line.match(/^(?:javob|to['‘’]?g['‘’]?ri(?:\s+javob)?|answer|ans|key)\s*[:=\-]\s*([A-Da-d1-4])/i);
+        if (ansMatch && current) {
+          const token = ansMatch[1].toUpperCase();
+          current.correctIndex = letterToIdx[token] !== undefined ? letterToIdx[token] : numToIdx[token] ?? 0;
+          continue;
+        }
+
+        const expMatch = line.match(/^(?:izoh|tushuntirish|explanation|note)\s*[:=\-]\s*(.+)$/i);
+        if (expMatch && current) {
+          current.explanation = expMatch[1].trim();
+          continue;
+        }
+
+        const optMatch = line.match(/^(\*)?([A-Da-d])[\)\.\:\-]\s*(.+)$/);
+        if (optMatch && current) {
+          const hasLeadingStar = Boolean(optMatch[1]);
+          const oIdx = letterToIdx[optMatch[2].toUpperCase()];
+          let optText = optMatch[3].trim();
+          const hasTrailingStar = /\*$/.test(optText) || /\((?:to['‘’]?g['‘’]?ri|correct)\)$/i.test(optText);
+
+          if (hasLeadingStar || hasTrailingStar) {
+            current.correctIndex = oIdx;
+            optText = optText.replace(/\*$/, '').replace(/\((?:to['‘’]?g['‘’]?ri|correct)\)$/i, '').trim();
+          }
+          current.options[oIdx] = optText;
+          continue;
+        }
+
+        // Yangi savol qatori
+        if (current && current.text && current.options.filter(Boolean).length >= 2) {
+          questions.push(current);
+        }
+
+        let cleanQ = line.replace(/^\d+[\.\)]\s*/, '').trim();
+        let inlineTopic = pendingTopic || 'Umumiy';
+        pendingTopic = '';
+
+        const bracketTopic = cleanQ.match(/^\[([^\]]+)\]\s*(.+)$/);
+        if (bracketTopic) {
+          inlineTopic = bracketTopic[1].trim();
+          cleanQ = bracketTopic[2].replace(/^\d+[\.\)]\s*/, '').trim();
+        }
+
+        current = {
+          topic: inlineTopic,
+          text: cleanQ,
+          options: ['', '', '', ''],
+          correctIndex: 0,
+          explanation: ''
+        };
+      }
+
+      if (current && current.text && current.options.filter(Boolean).length >= 2) {
+        questions.push(current);
+      }
+
+      return questions.map((q) => ({
+        ...q,
+        options: [q.options[0] || '', q.options[1] || '', q.options[2] || '—', q.options[3] || '—']
+      }));
+    }
+
     function openCreateTestModal() {
       const modalRoot = document.getElementById('modal-root');
-      let draftQuestions = [{ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }];
+      let draftQuestions = [{ topic: 'Grammar', text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }];
       let draftTitle = '';
       let draftGroupId = state.data.groups[0]?.id || '';
       let draftDifficulty = 'Intermediate';
       let draftDuration = 15;
       let draftPassPct = 80;
+      let bulkPanelOpen = false;
+      let bulkRawText = '';
+
+      const SAMPLE_BULK_TEXT = `[Grammar] 1. She ___ to the university every morning by metro.
+A) go
+B) *goes
+C) going
+D) gone
+Izoh: Present Simple 3-shaxs birlikda fe'lga -es qo'shiladi.
+
+[Vocabulary] 2. Which word means "found everywhere"?
+A) Rare
+B) Temporary
+C) Ubiquitous
+D) Hidden
+Javob: C
+Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
 
       function renderModal() {
         modalRoot.innerHTML = `
           <div class="modal-backdrop">
-            <div class="modal-panel p-6 md:p-8">
-              <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-200">
-                <h3 class="text-xl font-bold text-slate-900">Yangi Mock Test Tuzish</h3>
-                <button id="close-test-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+            <div class="modal-panel modal-panel-wide p-6 md:p-8">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+                <div>
+                  <h3 class="text-xl font-bold text-slate-900">Yangi Mock Test Tuzish</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Savollarni qo'lda kiriting yoki 30–50 ta savolni matn/CSV orqali bir bosishda import qiling</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="toggle-bulk-import-btn" class="edu-btn px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                    bulkPanelOpen
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
+                  }">
+                    📥 Ommaviy import (Matn / CSV)
+                  </button>
+                  <button id="close-test-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+                </div>
               </div>
+
+              ${
+                bulkPanelOpen
+                  ? `<div class="mb-6 p-4 md:p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3 animate-page-enter">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 class="font-bold text-sm text-indigo-950">📥 Ommaviy Savollar Parseri (Word, Telegram, CSV/Excel)</h4>
+                          <p class="text-[11px] text-indigo-800/80">
+                            Matn formatida <code>[Mavzu] Savol</code>, <code>A) ... B) *To'g'ri</code> yoki jadvalda <code>Mavzu | Savol | A | B | C | D | Javob | Izoh</code> ko'rinishida joylang.
+                          </p>
+                        </div>
+                        <button type="button" id="fill-bulk-sample-btn" class="edu-btn px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                          ✨ Namunani qo'yish
+                        </button>
+                      </div>
+
+                      <textarea id="bulk-import-textarea" rows="6" placeholder="Savollar matnini shu yerga nusxalab tashlang (Ctrl+V / Cmd+V)..." class="w-full p-3.5 text-xs font-mono bg-white border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600">${bulkRawText}</textarea>
+
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] text-slate-500">To'g'ri javobni variant oldiga <b>*</b> qo'yib yoki <b>Javob: B</b> deb belgilang.</span>
+                        <div class="flex flex-wrap gap-2">
+                          <button type="button" id="bulk-append-btn" class="edu-btn px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold">
+                            + Mavjudlariga qo'shish
+                          </button>
+                          <button type="button" id="bulk-replace-btn" class="edu-btn px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow">
+                            ⚡ Tahlil qilish va yuklash
+                          </button>
+                        </div>
+                      </div>
+                    </div>`
+                  : ''
+              }
+
               <form id="create-test-form" class="space-y-5">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div class="sm:col-span-2">
@@ -3194,13 +3394,20 @@
                   </div>
                 </div>
 
+                <div class="flex items-center justify-between pt-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Savollar ro'yxati (${draftQuestions.length} ta)</span>
+                </div>
+
                 <div class="space-y-4">
                   ${draftQuestions
                     .map(
                       (q, qIdx) => `
                     <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                      <div class="flex justify-between items-center">
-                        <span class="text-xs font-bold text-indigo-600 uppercase">${qIdx + 1}-savol (to'g'ri javobni belgilang)</span>
+                      <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs font-bold text-indigo-600 uppercase">${qIdx + 1}-savol</span>
+                          <input data-q-topic="${qIdx}" value="${q.topic || 'Umumiy'}" placeholder="Mavzu (Grammar...)" class="q-topic-input px-2.5 py-1 text-xs font-semibold border border-indigo-200 rounded-lg bg-white text-indigo-700 w-40" />
+                        </div>
                         ${
                           draftQuestions.length > 1
                             ? `<button type="button" data-remove-q="${qIdx}" class="remove-q-btn text-xs text-rose-600 font-semibold">O'chirish</button>`
@@ -3231,7 +3438,7 @@
                   </button>
                   <div class="flex gap-2">
                     <button type="button" id="cancel-test-btn" class="edu-btn px-4 py-2.5 bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl">Bekor qilish</button>
-                    <button type="submit" class="edu-btn px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">Testni saqlash</button>
+                    <button type="submit" class="edu-btn px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">Testni saqlash (${draftQuestions.length})</button>
                   </div>
                 </div>
               </form>
@@ -3242,11 +3449,54 @@
         document.getElementById('close-test-modal').addEventListener('click', closeModal);
         document.getElementById('cancel-test-btn').addEventListener('click', closeModal);
 
+        document.getElementById('toggle-bulk-import-btn').addEventListener('click', () => {
+          bulkPanelOpen = !bulkPanelOpen;
+          renderModal();
+        });
+
+        if (bulkPanelOpen) {
+          const bulkArea = document.getElementById('bulk-import-textarea');
+          bulkArea.addEventListener('input', (e) => {
+            bulkRawText = e.target.value;
+          });
+
+          document.getElementById('fill-bulk-sample-btn').addEventListener('click', () => {
+            bulkRawText = SAMPLE_BULK_TEXT;
+            renderModal();
+          });
+
+          const runImport = (appendMode) => {
+            const imported = parseBulkQuestions(bulkRawText);
+            if (imported.length === 0) {
+              showToast('Savollar topilmadi! Formatni tekshiring yoki namunadan foydalaning.', true);
+              return;
+            }
+            if (appendMode) {
+              const nonEmptyExisting = draftQuestions.filter((q) => q.text.trim() !== '');
+              draftQuestions = [...nonEmptyExisting, ...imported];
+            } else {
+              draftQuestions = imported;
+            }
+            bulkPanelOpen = false;
+            showToast(`${imported.length} ta savol muvaffaqiyatli import qilindi!`);
+            renderModal();
+          };
+
+          document.getElementById('bulk-append-btn').addEventListener('click', () => runImport(true));
+          document.getElementById('bulk-replace-btn').addEventListener('click', () => runImport(false));
+        }
+
         document.getElementById('test-title-input').addEventListener('input', (e) => (draftTitle = e.target.value));
         document.getElementById('test-group-input').addEventListener('change', (e) => (draftGroupId = e.target.value));
         document.getElementById('test-diff-input').addEventListener('change', (e) => (draftDifficulty = e.target.value));
         document.getElementById('test-dur-input').addEventListener('input', (e) => (draftDuration = Number(e.target.value)));
         document.getElementById('test-pass-input').addEventListener('input', (e) => (draftPassPct = Number(e.target.value)));
+
+        document.querySelectorAll('.q-topic-input').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            draftQuestions[Number(inp.dataset.qTopic)].topic = inp.value;
+          });
+        });
 
         document.querySelectorAll('.q-text-input').forEach((inp) => {
           inp.addEventListener('input', () => {
@@ -3280,7 +3530,8 @@
         });
 
         document.getElementById('add-question-btn').addEventListener('click', () => {
-          draftQuestions.push({ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
+          const lastTopic = draftQuestions[draftQuestions.length - 1]?.topic || 'Umumiy';
+          draftQuestions.push({ topic: lastTopic, text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' });
           renderModal();
         });
 
@@ -3300,7 +3551,7 @@
               })
             });
             closeModal();
-            showToast('Yangi Mock Test muvaffaqiyatli saqlandi!');
+            showToast(`Yangi Mock Test (${draftQuestions.length} ta savol) saqlandi!`);
             await loadState();
           } catch (err) {
             showToast(err.message, true);
@@ -4197,25 +4448,53 @@
       }, 1000);
     }
 
-    // ==================== XATOLAR TAHLILI (POST-TEST ANSWER REVIEW) ====================
+    // ==================== XATOLAR TAHLILI VA MAVZULAR GRAFIGI (POST-TEST ANSWER REVIEW) ====================
     function openAnswerReviewModal(test, result) {
       const modalRoot = document.getElementById('modal-root');
       let reviewFilter = 'all';
+      let selectedTopicFilter = 'all';
       const pct = result.percentage ?? Math.round((result.score / (result.total || 1)) * 100);
       const passPct = test.passingScorePercent || 80;
       const userAnswers = Array.isArray(result.answers) ? result.answers : [];
+
+      // Mavzular kesimida statistika hisoblash
+      const topicMap = {};
+      test.questions.forEach((q, idx) => {
+        const tName = String(q.topic || 'Umumiy').trim() || 'Umumiy';
+        if (!topicMap[tName]) {
+          topicMap[tName] = { topic: tName, total: 0, correct: 0 };
+        }
+        topicMap[tName].total++;
+        const chosen = userAnswers[idx] !== undefined ? Number(userAnswers[idx]) : -1;
+        if (chosen === Number(q.correctIndex)) {
+          topicMap[tName].correct++;
+        }
+      });
+
+      const topicStats = Object.values(topicMap)
+        .map((item) => ({
+          ...item,
+          pct: Math.round((item.correct / (item.total || 1)) * 100)
+        }))
+        .sort((a, b) => a.pct - b.pct);
+
+      const weakestTopics = topicStats.filter((t) => t.pct < 80);
 
       function renderReview() {
         const items = test.questions
           .map((q, idx) => {
             const chosen = userAnswers[idx] !== undefined ? Number(userAnswers[idx]) : -1;
             const isCorrect = chosen === Number(q.correctIndex);
-            return { q, idx, chosen, isCorrect };
+            const topicName = String(q.topic || 'Umumiy').trim() || 'Umumiy';
+            return { q, idx, chosen, isCorrect, topicName };
           })
           .filter((item) => {
-            if (reviewFilter === 'wrong') return !item.isCorrect;
-            if (reviewFilter === 'correct') return item.isCorrect;
-            return true;
+            const matchStatus =
+              reviewFilter === 'all' ||
+              (reviewFilter === 'wrong' && !item.isCorrect) ||
+              (reviewFilter === 'correct' && item.isCorrect);
+            const matchTopic = selectedTopicFilter === 'all' || item.topicName === selectedTopicFilter;
+            return matchStatus && matchTopic;
           });
 
         modalRoot.innerHTML = `
@@ -4224,7 +4503,10 @@
               <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
                 <div>
                   <h3 class="text-xl font-bold text-slate-900">📊 Xatolar Tahlili — ${test.title}</h3>
-                  <p class="text-xs text-slate-500 mt-0.5">O'quvchi: <b>${result.studentName}</b> • Sana: ${result.date} • Sarflangan vaqt: <b>${formatDuration(result.timeSpentSeconds)}</b></p>
+                  <p class="text-xs text-slate-500 mt-0.5">
+                    O'quvchi: <b>${result.studentName}</b> • Sana: ${result.date} • Vaqt: <b>${formatDuration(result.timeSpentSeconds)}</b>
+                    ${result.violations > 0 ? ` • <span class="text-rose-600 font-bold">⚠️ Anti-cheat: ${result.violations}/3</span>` : ''}
+                  </p>
                 </div>
                 <button id="close-review-modal" class="edu-btn w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
               </div>
@@ -4252,6 +4534,74 @@
                 </div>
               </div>
 
+              <!-- Mavzular kesimidagi kuchli va zaif nuqtalar grafigi -->
+              <div class="mb-6 p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="font-bold text-sm text-slate-900">📈 Mavzular kesimidagi natijalar (Zaif va kuchli nuqtalar)</h4>
+                    <p class="text-[11px] text-slate-500">Mavzu ustiga bosib shu mavzudagi savollarni filtrlang</p>
+                  </div>
+                  ${
+                    selectedTopicFilter !== 'all'
+                      ? `<button type="button" id="reset-topic-filter-btn" class="edu-btn px-3 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-bold">
+                          ✕ Filterni tozalash (${selectedTopicFilter})
+                        </button>`
+                      : ''
+                  }
+                </div>
+
+                <div class="space-y-3">
+                  ${topicStats
+                    .map((st) => {
+                      const isWeak = st.pct < 60;
+                      const isMid = st.pct >= 60 && st.pct < 80;
+                      const barColor = isWeak ? 'bg-rose-500' : isMid ? 'bg-amber-500' : 'bg-emerald-500';
+                      const badgeCls = isWeak
+                        ? 'bg-rose-100 text-rose-700'
+                        : isMid
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-emerald-100 text-emerald-700';
+                      const statusLabel = isWeak
+                        ? '⚠️ Zaif mavzu'
+                        : isMid
+                        ? '⚡ Mustahkamlash kerak'
+                        : '✅ A\'lo daraja';
+                      const isSelected = selectedTopicFilter === st.topic;
+
+                      return `
+                      <button type="button" data-topic-select="${st.topic}" class="topic-bar-btn w-full text-left p-3 rounded-xl border transition ${
+                        isSelected
+                          ? 'bg-indigo-50/80 border-indigo-400 ring-1 ring-indigo-400'
+                          : 'bg-white border-slate-200/80 hover:border-indigo-300'
+                      }">
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+                          <div class="flex items-center gap-2">
+                            <span class="font-bold text-slate-900">${st.topic}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${statusLabel}</span>
+                          </div>
+                          <span class="font-extrabold ${isWeak ? 'text-rose-600' : isMid ? 'text-amber-700' : 'text-emerald-600'}">
+                            ${st.correct}/${st.total} (${st.pct}%)
+                          </span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div class="h-full ${barColor} rounded-full transition-all duration-700" style="width: ${st.pct}%"></div>
+                        </div>
+                      </button>`;
+                    })
+                    .join('')}
+                </div>
+
+                ${
+                  weakestTopics.length > 0
+                    ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+                        <strong>🎯 Shaxsiy tavsiya:</strong> Eng ko'p xato <b>${weakestTopics.map((w) => `${w.topic} (${w.pct}%)`).join(', ')}</b> mavzularida kuzatildi. Avvalo shu mavzudagi izohlarni ko'rib chiqing.
+                      </div>`
+                    : `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                        <strong>🏆 Barakalla!</strong> Barcha mavzular bo'yicha 80% dan yuqori natija qayd etildi.
+                      </div>`
+                }
+              </div>
+
               <div class="flex flex-wrap gap-2 mb-4">
                 <button data-rf="all" class="rf-btn edu-btn px-3.5 py-1.5 rounded-xl text-xs font-bold ${reviewFilter === 'all' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}">
                   Barcha savollar (${test.questions.length})
@@ -4269,10 +4619,15 @@
                   items.length > 0
                     ? items
                         .map(
-                          ({ q, idx, chosen, isCorrect }) => `
+                          ({ q, idx, chosen, isCorrect, topicName }) => `
                         <div class="p-4 rounded-2xl border ${isCorrect ? 'bg-emerald-50/30 border-emerald-200' : 'bg-rose-50/30 border-rose-200'} space-y-3">
                           <div class="flex items-start justify-between gap-2">
-                            <div class="font-bold text-sm text-slate-900">${idx + 1}. ${q.text}</div>
+                            <div>
+                              <span class="inline-block mb-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold">
+                                📚 ${topicName}
+                              </span>
+                              <div class="font-bold text-sm text-slate-900">${idx + 1}. ${q.text}</div>
+                            </div>
                             <span class="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold ${
                               isCorrect ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
                             }">
@@ -4311,7 +4666,7 @@
                         </div>`
                         )
                         .join('')
-                    : '<div class="p-6 text-center text-xs text-slate-400">Ushbu toifada savollar yo\'q</div>'
+                    : '<div class="p-6 text-center text-xs text-slate-400">Ushbu filtr bo\'yicha savollar yo\'q</div>'
                 }
               </div>
             </div>
@@ -4325,6 +4680,22 @@
             renderReview();
           });
         });
+
+        document.querySelectorAll('.topic-bar-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const clicked = btn.dataset.topicSelect;
+            selectedTopicFilter = selectedTopicFilter === clicked ? 'all' : clicked;
+            renderReview();
+          });
+        });
+
+        const resetTopicBtn = document.getElementById('reset-topic-filter-btn');
+        if (resetTopicBtn) {
+          resetTopicBtn.addEventListener('click', () => {
+            selectedTopicFilter = 'all';
+            renderReview();
+          });
+        }
 
         const certBtn = document.getElementById('review-open-cert-btn');
         if (certBtn) {
