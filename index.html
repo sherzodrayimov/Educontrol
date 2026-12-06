@@ -227,6 +227,16 @@
     const DB_STORAGE_KEY = 'educontrol_db_v3';
     const SESSION_USER_KEY = 'educontrol_user';
     let activeExamTimer = null;
+    let activeAntiCheatCleanup = null;
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
 
     function todayISO() {
       return new Date().toISOString().slice(0, 10);
@@ -1006,6 +1016,7 @@
           total,
           percentage,
           timeSpentSeconds,
+          violations: Number(body.violations || 0),
           date: todayISO(),
           answers
         };
@@ -1281,6 +1292,10 @@
       if (activeExamTimer) {
         clearInterval(activeExamTimer);
         activeExamTimer = null;
+      }
+      if (typeof activeAntiCheatCleanup === 'function') {
+        activeAntiCheatCleanup();
+        activeAntiCheatCleanup = null;
       }
     }
 
@@ -3087,6 +3102,7 @@
                               <div>
                                 <span class="font-bold text-slate-800">${r.studentName}</span>
                                 <span class="text-slate-400 ml-1.5">⏱ ${formatDuration(r.timeSpentSeconds)}</span>
+                                ${r.violations > 0 ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">⚠️ ${r.violations}/3</span>` : ''}
                               </div>
                               <div class="flex items-center gap-2">
                                 <span class="font-bold text-emerald-600">${r.score}/${r.total} (${pct}%)</span>
@@ -3815,25 +3831,41 @@
       });
     }
 
-    // ==================== JONLI TAYMER VA SAVOLLAR XARITASI (MOCK EXAM UI) ====================
+    // ==================== JONLI TAYMER, SHUFFLE VA ANTI-CHEAT (MOCK EXAM UI) ====================
     function openTakeTestModal(test) {
       clearExamTimer();
       const modalRoot = document.getElementById('modal-root');
       const draftKey = `edu_mock_draft_${test.id}_${state.user.id}`;
       const totalSeconds = Math.max(60, Number(test.durationMinutes || 15) * 60);
 
+      const defaultQuestionOrder = shuffleArray(test.questions.map((_, i) => i));
+      const defaultOptionOrders = defaultQuestionOrder.map((origQIdx) =>
+        shuffleArray(test.questions[origQIdx].options.map((_, i) => i))
+      );
+
       let examState = {
         currentIdx: 0,
+        questionOrder: defaultQuestionOrder,
+        optionOrders: defaultOptionOrders,
         answers: Array(test.questions.length).fill(null),
         flagged: Array(test.questions.length).fill(false),
-        remainingSeconds: totalSeconds
+        remainingSeconds: totalSeconds,
+        violations: 0
       };
 
       try {
         const saved = sessionStorage.getItem(draftKey);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed.answers) && parsed.answers.length === test.questions.length && parsed.remainingSeconds > 0) {
+          if (
+            Array.isArray(parsed.answers) &&
+            parsed.answers.length === test.questions.length &&
+            Array.isArray(parsed.questionOrder) &&
+            parsed.questionOrder.length === test.questions.length &&
+            Array.isArray(parsed.optionOrders) &&
+            parsed.optionOrders.length === test.questions.length &&
+            parsed.remainingSeconds > 0
+          ) {
             examState = parsed;
           }
         }
@@ -3846,15 +3878,21 @@
       }
 
       let isSubmitting = false;
+      let cheatWarningMessage = '';
+      let lastViolationAt = 0;
 
-      async function finalizeExam(isAutoTimeout = false) {
+      async function finalizeExam(isAutoTimeout = false, isCheatAutoSubmit = false) {
         if (isSubmitting) return;
         isSubmitting = true;
         clearExamTimer();
         sessionStorage.removeItem(draftKey);
 
         const timeSpentSeconds = Math.max(1, totalSeconds - examState.remainingSeconds);
-        const normalizedAnswers = examState.answers.map((v) => (v === null ? -1 : Number(v)));
+        const normalizedAnswers = test.questions.map((_, origIdx) => {
+          const dispIdx = examState.questionOrder.indexOf(origIdx);
+          const val = dispIdx >= 0 ? examState.answers[dispIdx] : null;
+          return val === null || val === undefined ? -1 : Number(val);
+        });
 
         try {
           const { result, test: updatedTest } = await api(`/api/tests/${test.id}/submit`, {
@@ -3862,15 +3900,21 @@
             body: JSON.stringify({
               studentId: state.user.id,
               answers: normalizedAnswers,
-              timeSpentSeconds
+              timeSpentSeconds,
+              violations: examState.violations || 0
             })
           });
           closeModal();
-          showToast(
-            isAutoTimeout
-              ? `Vaqt tugadi! Natija avtomatik saqlandi: ${result.score}/${result.total} (${result.percentage}%)`
-              : `Mock yakunlandi! Natija: ${result.score}/${result.total} (${result.percentage}%)`
-          );
+          if (isCheatAutoSubmit) {
+            showToast(
+              `3-marta qoidabuzarlik! Imtihon avtomatik yakunlandi. Natija: ${result.score}/${result.total} (${result.percentage}%)`,
+              true
+            );
+          } else if (isAutoTimeout) {
+            showToast(`Vaqt tugadi! Natija avtomatik saqlandi: ${result.score}/${result.total} (${result.percentage}%)`);
+          } else {
+            showToast(`Mock yakunlandi! Natija: ${result.score}/${result.total} (${result.percentage}%)`);
+          }
           await loadState();
           openAnswerReviewModal(updatedTest || test, result);
         } catch (err) {
@@ -3879,20 +3923,64 @@
         }
       }
 
+      function triggerAntiCheatViolation() {
+        if (isSubmitting) return;
+        const now = Date.now();
+        if (now - lastViolationAt < 800) return;
+        lastViolationAt = now;
+
+        examState.violations = Number(examState.violations || 0) + 1;
+        persistDraft();
+
+        if (examState.violations >= 3) {
+          finalizeExam(false, true);
+          return;
+        }
+
+        cheatWarningMessage = `Diqqat! Imtihon vaqtida boshqa brauzer oynasiga (tab) o'tish taqiqlangan (${examState.violations}/3 ogohlantirish). 3-martada test avtomatik yakunlanadi!`;
+        showToast(`⚠️ Halollik nazorati: ${examState.violations}/3 ogohlantirish!`, true);
+        renderExamUI();
+      }
+
+      const handleVisibilityChange = () => {
+        if (document.hidden) triggerAntiCheatViolation();
+      };
+      const handleWindowBlur = () => {
+        triggerAntiCheatViolation();
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('blur', handleWindowBlur);
+      activeAntiCheatCleanup = () => {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        window.removeEventListener('blur', handleWindowBlur);
+      };
+
       function renderExamUI() {
-        const q = test.questions[examState.currentIdx];
+        const origQIdx = examState.questionOrder[examState.currentIdx];
+        const q = test.questions[origQIdx];
+        const optOrder = examState.optionOrders[examState.currentIdx];
         const answeredCount = examState.answers.filter((a) => a !== null).length;
         const progressPct = Math.round((answeredCount / (test.questions.length || 1)) * 100);
         const timerUrgent = examState.remainingSeconds <= 30;
         const timerWarn = examState.remainingSeconds <= 90 && !timerUrgent;
+        const vCount = Number(examState.violations || 0);
 
         modalRoot.innerHTML = `
           <div class="modal-backdrop">
             <div class="modal-panel modal-panel-wide p-5 md:p-7">
               <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-3 border-b border-slate-200">
                 <div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${getDifficultyBadgeClass(test.difficulty || 'Intermediate')}">${test.difficulty || 'Intermediate'}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">🔀 Savollar aralashtirilgan</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      vCount === 0
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : vCount === 1
+                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                        : 'bg-rose-100 text-rose-700 border-rose-300 animate-pulse'
+                    }">🛡️ Halollik nazorati: ${vCount}/3</span>
                     <span class="text-xs text-slate-400">Savol ${examState.currentIdx + 1} / ${test.questions.length}</span>
                   </div>
                   <h3 class="text-lg md:text-xl font-bold text-slate-900 mt-1">${test.title}</h3>
@@ -3911,6 +3999,20 @@
                   <button id="close-take-test" title="Chiqish" class="edu-btn w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
                 </div>
               </div>
+
+              ${
+                cheatWarningMessage
+                  ? `<div class="mb-4 p-3.5 rounded-2xl bg-rose-600 text-white flex flex-wrap items-center justify-between gap-3 shadow-lg animate-shake">
+                      <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold">
+                        <span class="text-lg">⚠️</span>
+                        <span>${cheatWarningMessage}</span>
+                      </div>
+                      <button type="button" id="dismiss-cheat-warn" class="edu-btn px-3 py-1.5 rounded-xl bg-white text-rose-700 text-xs font-extrabold shrink-0">
+                        Tushundim, davom etish
+                      </button>
+                    </div>`
+                  : ''
+              }
 
               <!-- Progress Bar -->
               <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mb-5">
@@ -3934,11 +4036,12 @@
                     </div>
 
                     <div class="space-y-2.5">
-                      ${q.options
-                        .map((opt, oIdx) => {
-                          const isSelected = examState.answers[examState.currentIdx] === oIdx;
+                      ${optOrder
+                        .map((origOptIdx, dispOptIdx) => {
+                          const opt = q.options[origOptIdx];
+                          const isSelected = examState.answers[examState.currentIdx] === origOptIdx;
                           return `
-                          <button type="button" data-opt-idx="${oIdx}" class="exam-opt-btn edu-btn w-full text-left flex items-center gap-3 p-3.5 rounded-xl border text-sm font-medium transition ${
+                          <button type="button" data-orig-opt="${origOptIdx}" class="exam-opt-btn edu-btn w-full text-left flex items-center gap-3 p-3.5 rounded-xl border text-sm font-medium transition ${
                             isSelected
                               ? 'bg-indigo-600 text-white border-indigo-600 shadow-md scale-[1.01]'
                               : 'bg-white text-slate-800 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40'
@@ -3946,7 +4049,7 @@
                             <span class="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold ${
                               isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
                             }">
-                              ${String.fromCharCode(65 + oIdx)}
+                              ${String.fromCharCode(65 + dispOptIdx)}
                             </span>
                             <span class="flex-1">${opt}</span>
                           </button>`;
@@ -4017,6 +4120,14 @@
 
         document.getElementById('close-take-test').addEventListener('click', closeModal);
 
+        const dismissBtn = document.getElementById('dismiss-cheat-warn');
+        if (dismissBtn) {
+          dismissBtn.addEventListener('click', () => {
+            cheatWarningMessage = '';
+            renderExamUI();
+          });
+        }
+
         document.getElementById('flag-q-btn').addEventListener('click', () => {
           examState.flagged[examState.currentIdx] = !examState.flagged[examState.currentIdx];
           persistDraft();
@@ -4025,7 +4136,7 @@
 
         document.querySelectorAll('.exam-opt-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            examState.answers[examState.currentIdx] = Number(btn.dataset.optIdx);
+            examState.answers[examState.currentIdx] = Number(btn.dataset.origOpt);
             persistDraft();
             renderExamUI();
           });
@@ -4062,9 +4173,9 @@
         }
 
         const finishPrimary = document.getElementById('finish-exam-primary-btn');
-        if (finishPrimary) finishPrimary.addEventListener('click', () => finalizeExam(false));
+        if (finishPrimary) finishPrimary.addEventListener('click', () => finalizeExam(false, false));
 
-        document.getElementById('submit-exam-sidebar-btn').addEventListener('click', () => finalizeExam(false));
+        document.getElementById('submit-exam-sidebar-btn').addEventListener('click', () => finalizeExam(false, false));
       }
 
       renderExamUI();
@@ -4081,7 +4192,7 @@
           timerBox.className = 'px-4 py-2 rounded-xl font-mono text-base font-extrabold border bg-rose-600 text-white border-rose-700 animate-pulse';
         }
         if (examState.remainingSeconds <= 0) {
-          finalizeExam(true);
+          finalizeExam(true, false);
         }
       }, 1000);
     }
