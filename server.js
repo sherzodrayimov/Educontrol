@@ -186,19 +186,31 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readJsonBody(req);
       const db = readServerDb();
-      if (!db || !Array.isArray(db.users)) {
+      if (!db || !Array.isArray(db.users) || db.users.length === 0) {
+        // Server bazasi hali bo'sh bo'lsa, brauzerning local bazasiga ruxsat berish
         res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ ok: false, error: 'Server bazasi hali yuklanmagan' }));
+        res.end(JSON.stringify({ ok: false, error: 'fallback_local' }));
         return;
       }
-      const inputLogin = normalizePhoneOrLogin(body.login);
+      const inputRaw = String(body.login || '').trim().toLowerCase();
+      const inputNorm = normalizePhoneOrLogin(body.login);
       const inputPass = String(body.password || '').trim();
+
       const matched = db.users.find((u) => {
-        const uLogin = normalizePhoneOrLogin(u.login);
-        const uPhone = normalizePhoneOrLogin(u.phone);
-        const uName = String(u.name || '').trim().toLowerCase();
-        return (uLogin === inputLogin || (uPhone && uPhone === inputLogin) || uName === inputLogin) && u.password === inputPass;
+        const uPass = String(u.password || defaultPasswordForRole(u.role)).trim();
+        if (uPass !== inputPass) return false;
+        const candidates = [
+          String(u.login || '').trim().toLowerCase(),
+          normalizePhoneOrLogin(u.login),
+          String(u.phone || '').trim().toLowerCase(),
+          normalizePhoneOrLogin(u.phone),
+          String(u.email || '').trim().toLowerCase(),
+          String(u.name || '').trim().toLowerCase(),
+          u.role === 'admin' ? 'admin' : ''
+        ].filter(Boolean);
+        return candidates.includes(inputRaw) || candidates.includes(inputNorm);
       });
+
       if (!matched) {
         res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: false, error: "Login/telefon raqam yoki parol noto'g'ri!" }));

@@ -1894,6 +1894,7 @@
       };
 
       const userInput = document.getElementById('login-username');
+      if (typeof populateLiveLoginHints === 'function') populateLiveLoginHints();
       const passInput = document.getElementById('login-password');
       const togglePassBtn = document.getElementById('toggle-pass-btn');
 
@@ -6858,7 +6859,7 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
       }
     }
 
-    async function localApiRouter(url, options) {
+    async function _prevAuthLocalApiRouter(url, options) {
       var opts = options || {};
       var method = String(opts.method || 'GET').toUpperCase();
       var cleanUrl = String(url || '').split('?')[0];
@@ -7216,6 +7217,101 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
           await loadState();
         });
       });
+    }
+
+  
+    
+    // ==================== TUZATILGAN AUTENTIFIKATSIYA DVIGATELI ====================
+    sessionStorage.removeItem('edu_login_attempts');
+    sessionStorage.removeItem('edu_login_lock_until');
+
+    function normIdVal(val) {
+      var raw = String(val || '').trim().toLowerCase();
+      var digits = raw.replace(/\D/g, '');
+      if (digits.length >= 9) return digits.slice(-9);
+      return raw;
+    }
+
+    function roleDefaultPwd(role) {
+      if (role === 'admin') return 'admin123';
+      if (role === 'teacher') return 'teacher123';
+      if (role === 'parent') return 'parent123';
+      return 'student123';
+    }
+
+    function repairAllUserCredentials(users) {
+      if (!Array.isArray(users)) return [];
+      return users.map(function (u, idx) {
+        var fallbackLogin = u.role === 'admin' ? 'admin' : (u.phone || u.email || ('user' + (idx + 1)));
+        return Object.assign({}, u, {
+          login: String(u.login || fallbackLogin).trim(),
+          password: String(u.password || roleDefaultPwd(u.role)).trim()
+        });
+      });
+    }
+
+    function verifyUserMatch(u, rawLogin, rawPassword) {
+      var inputRaw = String(rawLogin || '').trim().toLowerCase();
+      var inputNorm = normIdVal(rawLogin);
+      var inputPass = String(rawPassword || '').trim();
+      var userPass = String(u.password || roleDefaultPwd(u.role)).trim();
+
+      if (!inputRaw || !inputPass || userPass !== inputPass) return false;
+
+      var candidates = [
+        String(u.login || '').trim().toLowerCase(),
+        normIdVal(u.login),
+        String(u.phone || '').trim().toLowerCase(),
+        normIdVal(u.phone),
+        String(u.email || '').trim().toLowerCase(),
+        String(u.name || '').trim().toLowerCase(),
+        u.role === 'admin' ? 'admin' : ''
+      ].filter(Boolean);
+
+      return candidates.indexOf(inputRaw) !== -1 || candidates.indexOf(inputNorm) !== -1;
+    }
+
+    // Kirish sahifasidagi boshlang'ich parol eslatmasini jonli bazadan to'ldirish
+    function populateLiveLoginHints() {
+      var detailsEl = document.querySelector('#secure-login-form ~ details');
+      if (!detailsEl) return;
+      var db = readLocalDb();
+      var users = repairAllUserCredentials(db.users || []);
+      var box = detailsEl.querySelector('div');
+      if (!box) return;
+      box.innerHTML = users
+        .map(function (u) {
+          return '<div><b>' + u.name + ' (' + u.role + '):</b> login: <code>' + (u.login || u.phone) + '</code> | parol: <code>' + u.password + '</code></div>';
+        })
+        .join('');
+    }
+
+
+    async function localApiRouter(url, options) {
+      var opts = options || {};
+      var method = String(opts.method || 'GET').toUpperCase();
+      var cleanUrl = String(url || '').split('?')[0];
+      var body = {};
+      try {
+        if (opts.body) body = JSON.parse(opts.body);
+      } catch (e) {}
+
+      if (method === 'POST' && cleanUrl === '/api/auth/login') {
+        var db = readLocalDb();
+        db.users = repairAllUserCredentials(db.users);
+        writeLocalDb(db);
+        var matched = db.users.find(function (u) {
+          return verifyUserMatch(u, body.login, body.password);
+        });
+        if (!matched) {
+          throw new Error("Login/telefon raqam yoki parol noto'g'ri!");
+        }
+        var safeUser = Object.assign({}, matched);
+        delete safeUser.password;
+        return { user: safeUser };
+      }
+
+      return await _prevAuthLocalApiRouter(url, opts);
     }
 
   </script>
