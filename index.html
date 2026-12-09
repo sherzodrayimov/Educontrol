@@ -6671,6 +6671,207 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
       startBackgroundSync();
     }
 
+    
+    // ==================== TO'G'RIDAN-TO'G'RI VA O'ZINI TIKLOVCHI LOGIN TIZIMI ====================
+    (function setupDirectAuth() {
+      try {
+        sessionStorage.removeItem('edu_login_attempts');
+        sessionStorage.removeItem('edu_login_lock_until');
+      } catch (e) {}
+
+      function normLoginStr(val) {
+        var raw = String(val || '').trim().toLowerCase();
+        var digits = raw.replace(/\D/g, '');
+        if (digits.length >= 9) return digits.slice(-9);
+        return raw;
+      }
+
+      function defaultPwdByRole(role) {
+        if (role === 'admin') return 'admin123';
+        if (role === 'teacher') return 'teacher123';
+        if (role === 'parent') return 'parent123';
+        return 'student123';
+      }
+
+      function getHealthyUsersDb() {
+        var db = readLocalDb();
+        var needsSeed =
+          !Array.isArray(db.users) ||
+          db.users.length === 0 ||
+          !db.users.some(function (u) { return u && u.role === 'admin'; });
+
+        if (needsSeed && typeof createSeedDatabase === 'function') {
+          var seed = createSeedDatabase();
+          var existing = Array.isArray(db.users) ? db.users : [];
+          db.users = (seed.users || []).concat(existing);
+        }
+
+        db.users = (db.users || []).map(function (u, idx) {
+          var fallbackLogin = u.role === 'admin' ? 'admin' : (u.phone || u.email || 'user' + (idx + 1));
+          return Object.assign({}, u, {
+            login: String(u.login || fallbackLogin).trim(),
+            password: String(u.password || defaultPwdByRole(u.role)).trim()
+          });
+        });
+
+        writeLocalDb(db);
+        return db;
+      }
+
+      function checkUserCredentials(u, rawLogin, rawPass) {
+        var inRaw = String(rawLogin || '').trim().toLowerCase();
+        var inNorm = normLoginStr(rawLogin);
+        var inPass = String(rawPass || '').trim();
+        var uPass = String(u.password || defaultPwdByRole(u.role)).trim();
+
+        if (!inRaw || !inPass || uPass !== inPass) return false;
+
+        var keys = [
+          String(u.login || '').trim().toLowerCase(),
+          normLoginStr(u.login),
+          String(u.phone || '').trim().toLowerCase(),
+          normLoginStr(u.phone),
+          String(u.email || '').trim().toLowerCase(),
+          String(u.name || '').trim().toLowerCase(),
+          u.role === 'admin' ? 'admin' : ''
+        ].filter(Boolean);
+
+        return keys.indexOf(inRaw) !== -1 || keys.indexOf(inNorm) !== -1;
+      }
+
+      window.renderLogin = renderLogin = function () {
+        var app = document.getElementById('app');
+        var cfg = typeof getSyncConfig === 'function' ? getSyncConfig() : { hideDemoHints: false };
+        var db = getHealthyUsersDb();
+
+        var hintsHtml = (db.users || [])
+          .map(function (u) {
+            return (
+              '<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-0">' +
+                '<span><b>' + u.name + '</b> <span class="text-slate-400">(' + u.role + ')</span></span>' +
+                '<span>login: <code class="text-indigo-700 font-bold">' + (u.login || u.phone) + '</code> | parol: <code class="text-emerald-700 font-bold">' + u.password + '</code></span>' +
+              '</div>'
+            );
+          })
+          .join('');
+
+        app.innerHTML =
+          '<div class="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 flex items-center justify-center p-4">' +
+            '<div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-9 space-y-5 animate-page-enter">' +
+              '<div class="text-center space-y-2">' +
+                '<div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-extrabold shadow-lg shadow-indigo-600/30">E</div>' +
+                '<h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">EDUCONTROL</h1>' +
+                '<p class="text-xs text-slate-500">O\'quv markazini boshqarish va Mock-Lab imtihon tizimi</p>' +
+              '</div>' +
+
+              '<form id="secure-login-form" class="space-y-4">' +
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1.5">Telefon raqam yoki Login *</label>' +
+                  '<input id="login-identifier" type="text" value="admin" required autocomplete="username" placeholder="Masalan: admin yoki +998 90 123 45 67" class="w-full px-4 py-3 text-sm font-medium border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+                '</div>' +
+
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1.5">Parol *</label>' +
+                  '<div class="relative">' +
+                    '<input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-4 py-3 pr-11 text-sm font-medium border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+                    '<button type="button" id="toggle-pass-vis" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm">👁️</button>' +
+                  '</div>' +
+                '</div>' +
+
+                '<div id="login-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>' +
+
+                '<button type="submit" class="edu-btn w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold rounded-xl shadow-lg shadow-indigo-600/25 transition">' +
+                  '🔐 Tizimga kirish' +
+                '</button>' +
+              '</form>' +
+
+              (!cfg.hideDemoHints
+                ? '<details open class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs text-slate-600">' +
+                    '<summary class="font-bold text-slate-700 cursor-pointer select-none">ℹ️ Mavjud Login va Parollar Ro\'yxati</summary>' +
+                    '<div class="mt-2.5 pt-2 border-t border-slate-200 font-mono text-[11px] max-h-40 overflow-y-auto">' + hintsHtml + '</div>' +
+                    '<button type="button" id="reset-demo-creds-btn" class="mt-2.5 w-full py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-700">' +
+                      '🔄 Standart parollarni tiklash (admin / admin123)' +
+                    '</button>' +
+                  '</details>'
+                : '') +
+            '</div>' +
+          '</div>';
+
+        var passInput = document.getElementById('login-password');
+        var toggleBtn = document.getElementById('toggle-pass-vis');
+        if (toggleBtn && passInput) {
+          toggleBtn.addEventListener('click', function () {
+            passInput.type = passInput.type === 'password' ? 'text' : 'password';
+          });
+        }
+
+        var resetBtn = document.getElementById('reset-demo-creds-btn');
+        if (resetBtn) {
+          resetBtn.addEventListener('click', function () {
+            var curDb = getHealthyUsersDb();
+            curDb.users = curDb.users.map(function (u, idx) {
+              return Object.assign({}, u, {
+                login: u.role === 'admin' ? 'admin' : (u.phone || u.login || 'user' + (idx + 1)),
+                password: defaultPwdByRole(u.role)
+              });
+            });
+            writeLocalDb(curDb);
+            showToast('✅ Barcha standart login va parollar tiklandi!');
+            renderLogin();
+          });
+        }
+
+        document.getElementById('secure-login-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var errBox = document.getElementById('login-error-box');
+          var loginVal = document.getElementById('login-identifier').value.trim();
+          var passVal = passInput.value.trim();
+          var authenticatedUser = null;
+
+          // 1. Agar Server Mode yoqilgan bo'lsa, avval serverdan tekshirish
+          var syncCfg = typeof getSyncConfig === 'function' ? getSyncConfig() : { mode: 'local' };
+          if (syncCfg.mode === 'server' && syncCfg.serverUrl) {
+            try {
+              var res = await fetch(syncCfg.serverUrl.replace(/\/$/, '') + '/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login: loginVal, password: passVal })
+              });
+              if (res.ok) {
+                var data = await res.json();
+                if (data.ok && data.user) authenticatedUser = data.user;
+              }
+            } catch (netErr) {}
+          }
+
+          // 2. To'g'ridan-to'g'ri lokal bazadan tekshirish (404/405 xatolarsiz)
+          if (!authenticatedUser) {
+            var currentDb = getHealthyUsersDb();
+            var matched = (currentDb.users || []).find(function (u) {
+              return checkUserCredentials(u, loginVal, passVal);
+            });
+            if (matched) {
+              authenticatedUser = Object.assign({}, matched);
+              delete authenticatedUser.password;
+            }
+          }
+
+          if (!authenticatedUser) {
+            errBox.textContent = "Login yoki parol noto'g'ri! Pastdagi ro'yxatdan aniq login va parolni tekshiring.";
+            errBox.classList.remove('hidden');
+            return;
+          }
+
+          state.user = authenticatedUser;
+          localStorage.setItem(SESSION_USER_KEY, JSON.stringify(authenticatedUser));
+          var roleMenus = (typeof ROLE_MENUS !== 'undefined' && ROLE_MENUS[authenticatedUser.role]) || [];
+          state.activeTab = (roleMenus[0] && roleMenus[0].id) || 'dashboard';
+          showToast('Xush kelibsiz, ' + authenticatedUser.name + '!');
+          await loadState();
+        });
+      };
+    })();
+
     bootstrapApp();
   
     // ==================== HAQIQIY TELEGRAM BOT API INTEGRATSIYASI ====================
