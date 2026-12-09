@@ -1467,6 +1467,7 @@
         { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'telegram', label: 'Telegram Bot', icon: '✈️' },
+        { id: 'kassa_freeze', label: 'Kassa, Muzlatish & Import', icon: '💳' },
         { id: 'branding', label: 'Markaz Brendingi', icon: '🎨' },
         { id: 'system_sync', label: 'Baza & Server Sync', icon: '☁️' }
       ],
@@ -2061,6 +2062,9 @@
           break;
         case 'homeworks':
           renderHomeworksModule(main);
+          break;
+        case 'kassa_freeze':
+          renderKassaFreezeImportPage(main);
           break;
         case 'branding':
           renderWhiteLabelBrandingPage(main);
@@ -8337,7 +8341,7 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
     }
 
 
-    async function localApiRouter(url, options) {
+    async function _preKassaLocalApiRouter(url, options) {
       var opts = options || {};
       var method = String(opts.method || 'GET').toUpperCase();
       var cleanUrl = String(url || '').split('?')[0];
@@ -8362,6 +8366,665 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
       }
 
       return await _prevAuthLocalApiRouter(url, opts);
+    }
+
+  
+    // ==================== KASSA (NAQD/KARTA/CLICK), MUZLATISH (FREEZE) VA CSV IMPORT ====================
+    function ensureKassaAndFreezeCollections(db) {
+      var target = db || readLocalDb();
+      var changed = false;
+      if (!Array.isArray(target.freezes)) {
+        target.freezes = [];
+        changed = true;
+      }
+      if (!Array.isArray(target.auditLogs)) {
+        target.auditLogs = [];
+        changed = true;
+      }
+      if (Array.isArray(target.payments)) {
+        target.payments.forEach(function (p) {
+          if (!p.method) {
+            p.method = 'Naqd';
+            changed = true;
+          }
+        });
+      }
+      if (changed) writeLocalDb(target);
+      return target;
+    }
+
+    async function localApiRouter(url, options) {
+      var opts = options || {};
+      var method = String(opts.method || 'GET').toUpperCase();
+      var cleanUrl = String(url || '').split('?')[0];
+      var body = {};
+      try {
+        if (opts.body) body = JSON.parse(opts.body);
+      } catch (e) {}
+
+      if (method === 'POST' && cleanUrl === '/api/freezes') {
+        var db = ensureKassaAndFreezeCollections(readLocalDb());
+        var student = (db.users || []).find(function (u) { return u.id === body.studentId; });
+        if (!student) throw new Error("O'quvchi topilmadi");
+        var grp = (db.groups || []).find(function (g) { return g.id === student.groupId; });
+        var monthlyFee = Number((grp && grp.fee) || 650000);
+        var fromDate = String(body.fromDate || todayISO());
+        var toDate = String(body.toDate || todayISO());
+        var d1 = new Date(fromDate);
+        var d2 = new Date(toDate);
+        if (d2 < d1) throw new Error("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas!");
+        var days = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
+        var creditAmount = Math.round((monthlyFee / 30) * days);
+        var reason = String(body.reason || 'Shaxsiy sabab').trim();
+
+        var freezeRec = {
+          id: makeId('frz'),
+          studentId: student.id,
+          studentName: student.name,
+          groupName: grp ? grp.name : 'Guruhsiz',
+          fromDate: fromDate,
+          toDate: toDate,
+          days: days,
+          creditAmount: creditAmount,
+          reason: reason,
+          status: 'active',
+          createdBy: (state.user && state.user.name) || 'Administrator',
+          createdAt: todayISO() + ' ' + nowHHMM()
+        };
+
+        db.freezes.unshift(freezeRec);
+        db.auditLogs.unshift({
+          id: makeId('aud'),
+          category: 'freeze',
+          actor: freezeRec.createdBy,
+          action: 'Dars muzlatildi (Freeze)',
+          details: student.name + ' (' + fromDate + ' → ' + toDate + ', ' + days + ' kun) — +' + formatSom(creditAmount),
+          time: freezeRec.createdAt
+        });
+        writeLocalDb(db);
+        return { freeze: freezeRec };
+      }
+
+      if (method === 'PATCH' && /^\/api\/freezes\/[^/]+\/resume$/.test(cleanUrl)) {
+        var fid = cleanUrl.split('/')[3];
+        var dbFrz = ensureKassaAndFreezeCollections(readLocalDb());
+        var item = dbFrz.freezes.find(function (f) { return f.id === fid; });
+        if (!item) throw new Error('Muzlatish qaydi topilmadi');
+        item.status = 'resumed';
+        item.resumedAt = todayISO() + ' ' + nowHHMM();
+        dbFrz.auditLogs.unshift({
+          id: makeId('aud'),
+          category: 'freeze',
+          actor: (state.user && state.user.name) || 'Administrator',
+          action: "Muzlatish to'xtatildi",
+          details: item.studentName + ' darslarga qaytarildi',
+          time: item.resumedAt
+        });
+        writeLocalDb(dbFrz);
+        return { freeze: item };
+      }
+
+      var res = await _preKassaLocalApiRouter(url, opts);
+
+      // To'lov yaratilganda to'lov turini (Naqd / Karta / Click-Payme) biriktirish
+      if (method === 'POST' && cleanUrl === '/api/payments' && res && res.payment) {
+        var dbPay = ensureKassaAndFreezeCollections(readLocalDb());
+        var targetPay = (dbPay.payments || []).find(function (p) { return p.id === res.payment.id; });
+        if (targetPay) {
+          targetPay.method = String(body.method || 'Naqd').trim() || 'Naqd';
+          if (body.note) targetPay.note = String(body.note).trim();
+          writeLocalDb(dbPay);
+          res.payment.method = targetPay.method;
+        }
+      }
+
+      return res;
+    }
+
+    function downloadCsvText(filename, csvContent) {
+      var bom = '\uFEFF';
+      var blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function parseBulkCsvRows(rawText) {
+      var lines = String(rawText || '')
+        .split(/\r?\n/)
+        .map(function (l) { return l.trim(); })
+        .filter(Boolean);
+      if (lines.length === 0) return [];
+
+      var sep = lines[0].indexOf(';') !== -1 ? ';' : (lines[0].indexOf('\t') !== -1 ? '\t' : ',');
+      var rows = [];
+
+      lines.forEach(function (line, idx) {
+        var cols = line.split(sep).map(function (c) {
+          return c.replace(/^["']|["']$/g, '').trim();
+        });
+        if (cols.length < 2) return;
+        var firstColLow = cols[0].toLowerCase();
+        if (idx === 0 && (firstColLow.indexOf('ism') !== -1 || firstColLow.indexOf('f.i.sh') !== -1 || firstColLow.indexOf('name') !== -1)) {
+          return;
+        }
+        var name = cols[0] || '';
+        var phone = cols[1] || '';
+        var groupName = cols[2] || 'Yangi Guruh';
+        var feeDigits = String(cols[3] || '650000').replace(/\D/g, '');
+        var fee = Number(feeDigits || 650000);
+        var parentPhone = cols[4] || '';
+        if (name && phone) {
+          rows.push({
+            name: name,
+            phone: phone,
+            groupName: groupName,
+            fee: fee > 0 ? fee : 650000,
+            parentPhone: parentPhone
+          });
+        }
+      });
+
+      return rows;
+    }
+
+    var activeKassaSubTab = 'kassa'; // 'kassa' | 'freeze' | 'import'
+
+    function renderKassaFreezeImportPage(container) {
+      var db = ensureKassaAndFreezeCollections(readLocalDb());
+      var payments = db.payments || [];
+      var freezes = db.freezes || [];
+      var students = (db.users || []).filter(function (u) { return u.role === 'student'; });
+      var groups = db.groups || [];
+      var today = todayISO();
+
+      var cashTotal = 0;
+      var cardTotal = 0;
+      var onlineTotal = 0;
+      var todayTotal = 0;
+
+      payments.forEach(function (p) {
+        var amt = Number(p.amount || 0);
+        var m = String(p.method || 'Naqd');
+        if (m.indexOf('Karta') !== -1 || m.indexOf('Terminal') !== -1) cardTotal += amt;
+        else if (m.indexOf('Click') !== -1 || m.indexOf('Payme') !== -1 || m.indexOf('Onlayn') !== -1) onlineTotal += amt;
+        else cashTotal += amt;
+
+        if (p.date === today) todayTotal += amt;
+      });
+
+      var activeFreezes = freezes.filter(function (f) { return f.status === 'active'; });
+      var totalFreezeCredit = activeFreezes.reduce(function (s, f) { return s + Number(f.creditAmount || 0); }, 0);
+
+      var studentOptsHtml = students.map(function (s) {
+        var g = groups.find(function (gr) { return gr.id === s.groupId; });
+        return '<option value="' + s.id + '" data-fee="' + ((g && g.fee) || 650000) + '">' +
+          s.name + ' (' + (g ? g.name : 'Guruhsiz') + ')' +
+        '</option>';
+      }).join('');
+
+      var subTabsHtml =
+        '<div class="flex flex-wrap gap-2 mb-6">' +
+          '<button type="button" data-kfi-tab="kassa" class="kfi-tab-btn edu-btn px-4 py-2.5 rounded-xl text-xs font-extrabold ' +
+            (activeKassaSubTab === 'kassa' ? 'bg-indigo-600 text-white shadow' : 'bg-white border border-slate-200 text-slate-700') + '">💵 Kassa & To\'lov Turlari</button>' +
+          '<button type="button" data-kfi-tab="freeze" class="kfi-tab-btn edu-btn px-4 py-2.5 rounded-xl text-xs font-extrabold ' +
+            (activeKassaSubTab === 'freeze' ? 'bg-indigo-600 text-white shadow' : 'bg-white border border-slate-200 text-slate-700') + '">❄️ Darsni Muzlatish (Freeze)</button>' +
+          '<button type="button" data-kfi-tab="import" class="kfi-tab-btn edu-btn px-4 py-2.5 rounded-xl text-xs font-extrabold ' +
+            (activeKassaSubTab === 'import' ? 'bg-indigo-600 text-white shadow' : 'bg-white border border-slate-200 text-slate-700') + '">📊 Excel (CSV) Ommaviy Import</button>' +
+        '</div>';
+
+      var sectionHtml = '';
+
+      if (activeKassaSubTab === 'kassa') {
+        var payRowsHtml = payments.slice(0, 40).map(function (p) {
+          var st = (db.users || []).find(function (u) { return u.id === p.studentId; });
+          var m = String(p.method || 'Naqd');
+          var badgeCls = m.indexOf('Karta') !== -1
+            ? 'bg-sky-100 text-sky-800'
+            : (m.indexOf('Click') !== -1 || m.indexOf('Payme') !== -1 ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800');
+          return '<tr class="hover:bg-slate-50">' +
+            '<td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">' + (p.receiptNo || p.id) + '</td>' +
+            '<td class="py-2.5 px-3 font-bold text-slate-900">' + (st ? st.name : (p.studentName || "O'quvchi")) + '</td>' +
+            '<td class="py-2.5 px-3 font-extrabold text-emerald-700">' + formatSom(p.amount || 0) + '</td>' +
+            '<td class="py-2.5 px-3"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ' + badgeCls + '">' + m + '</span></td>' +
+            '<td class="py-2.5 px-3 text-slate-500">' + (p.date || today) + '</td>' +
+          '</tr>';
+        }).join('');
+
+        sectionHtml =
+          '<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">' +
+            '<form id="kassa-quick-pay-form" class="lg:col-span-5 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">' +
+              '<h3 class="font-bold text-slate-900 border-b border-slate-100 pb-3">🧾 Yangi To\'lov Qabul Qilish</h3>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">O\'quvchi *</label>' +
+                '<select id="kp-student" required class="w-full px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl">' + studentOptsHtml + '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">To\'lov turi (Kassa kesimi) *</label>' +
+                '<div class="grid grid-cols-3 gap-2 text-xs">' +
+                  '<label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 font-bold cursor-pointer bg-emerald-50/50 text-emerald-900">' +
+                    '<input type="radio" name="kpMethod" value="Naqd" checked /> <span>💵 Naqd</span>' +
+                  '</label>' +
+                  '<label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 font-bold cursor-pointer bg-sky-50/50 text-sky-900">' +
+                    '<input type="radio" name="kpMethod" value="Karta (Terminal)" /> <span>💳 Karta</span>' +
+                  '</label>' +
+                  '<label class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 font-bold cursor-pointer bg-purple-50/50 text-purple-900">' +
+                    '<input type="radio" name="kpMethod" value="Click / Payme" /> <span>📱 Click/Payme</span>' +
+                  '</label>' +
+                '</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 gap-3">' +
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Summa (so\'m) *</label>' +
+                  '<input id="kp-amount" type="number" min="1000" step="1000" required value="650000" class="w-full px-3.5 py-2.5 text-sm font-extrabold border border-slate-300 rounded-xl" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Sana *</label>' +
+                  '<input id="kp-date" type="date" required value="' + today + '" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl" />' +
+                '</div>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Izoh (ixtiyoriy)</label>' +
+                '<input id="kp-note" placeholder="Masalan: Dekabr oyi uchun to\'lov" class="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<button type="submit" class="edu-btn w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow">' +
+                '✅ To\'lovni Tasdiqlash va Chek Chiqarish' +
+              '</button>' +
+            '</form>' +
+
+            '<div class="lg:col-span-7 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<h3 class="font-bold text-slate-900">📜 Oxirgi Kassa Tushumlari (' + payments.length + ')</h3>' +
+                '<button type="button" id="btn-export-kassa-csv" class="edu-btn px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold">' +
+                  '📥 Excel (CSV) Yuklab Olish' +
+                '</button>' +
+              '</div>' +
+              '<div class="overflow-x-auto max-h-96">' +
+                '<table class="w-full text-left border-collapse text-xs">' +
+                  '<thead><tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]"><th class="py-2 px-3">Chek</th><th class="py-2 px-3">O\'quvchi</th><th class="py-2 px-3">Summa</th><th class="py-2 px-3">To\'lov turi</th><th class="py-2 px-3">Sana</th></tr></thead>' +
+                  '<tbody class="divide-y divide-slate-100">' + (payRowsHtml || '<tr><td colspan="5" class="py-6 text-center text-slate-400">Hali to\'lovlar mavjud emas</td></tr>') + '</tbody>' +
+                '</table>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      } else if (activeKassaSubTab === 'freeze') {
+        var freezeRowsHtml = freezes.map(function (f) {
+          var isAct = f.status === 'active';
+          return '<tr class="hover:bg-slate-50">' +
+            '<td class="py-2.5 px-3 font-bold text-slate-900">' + f.studentName + '<div class="text-[11px] text-slate-400">' + f.groupName + '</div></td>' +
+            '<td class="py-2.5 px-3 text-slate-600">' + f.fromDate + ' → ' + f.toDate + ' (<b>' + f.days + ' kun</b>)</td>' +
+            '<td class="py-2.5 px-3 font-extrabold text-sky-700">+' + formatSom(f.creditAmount) + '</td>' +
+            '<td class="py-2.5 px-3 text-slate-500">' + f.reason + '</td>' +
+            '<td class="py-2.5 px-3 text-right">' +
+              (isAct
+                ? '<button type="button" data-resume-frz="' + f.id + '" class="resume-freeze-btn edu-btn px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">▶️ Darsga qaytarish</button>'
+                : '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px] font-bold">Yakunlangan</span>') +
+            '</td>' +
+          '</tr>';
+        }).join('');
+
+        sectionHtml =
+          '<div class="space-y-6">' +
+            '<form id="freeze-create-form" class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">' +
+                '<div>' +
+                  '<h3 class="font-bold text-slate-900">❄️ Darsni Muzlatish (Freeze) va Kunbay Qayta Hisob-Kitob</h3>' +
+                  '<p class="text-xs text-slate-500">Tanlangan kunlar uchun oylik to\'lovdan kunbay kredit avtomatik hisoblanadi</p>' +
+                '</div>' +
+                '<div id="freeze-live-calc" class="px-3.5 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs font-extrabold">7 kun ≈ 151 667 so\'m</div>' +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-12 gap-3">' +
+                '<div class="sm:col-span-4">' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">O\'quvchi *</label>' +
+                  '<select id="frz-st-sel" required class="w-full px-3 py-2 text-xs font-semibold border border-slate-300 rounded-xl">' + studentOptsHtml + '</select>' +
+                '</div>' +
+                '<div class="sm:col-span-2">' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Boshlanish *</label>' +
+                  '<input id="frz-start" type="date" required value="' + today + '" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />' +
+                '</div>' +
+                '<div class="sm:col-span-2">' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Tugash *</label>' +
+                  '<input id="frz-end" type="date" required value="' + today + '" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />' +
+                '</div>' +
+                '<div class="sm:col-span-4">' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Sabab *</label>' +
+                  '<input id="frz-reason" required placeholder="Masalan: Betoblik / Oilaviy safar" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl" />' +
+                '</div>' +
+              '</div>' +
+              '<div class="flex justify-end">' +
+                '<button type="submit" class="edu-btn px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold rounded-xl shadow">❄️ Muzlatishni Saqlash</button>' +
+              '</div>' +
+            '</form>' +
+
+            '<div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">' +
+              '<h3 class="font-bold text-slate-900">📋 Muzlatilgan O\'quvchilar Ro\'yxati (' + freezes.length + ')</h3>' +
+              '<div class="overflow-x-auto">' +
+                '<table class="w-full text-left border-collapse text-xs">' +
+                  '<thead><tr class="border-b border-slate-200 text-slate-400 uppercase text-[11px]"><th class="py-2 px-3">O\'quvchi</th><th class="py-2 px-3">Muddat</th><th class="py-2 px-3">Balans Krediti</th><th class="py-2 px-3">Sabab</th><th class="py-2 px-3 text-right">Holat</th></tr></thead>' +
+                  '<tbody class="divide-y divide-slate-100">' + (freezeRowsHtml || '<tr><td colspan="5" class="py-6 text-center text-slate-400">Hali muzlatish qaydlari yo\'q</td></tr>') + '</tbody>' +
+                '</table>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      } else {
+        sectionHtml =
+          '<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">' +
+            '<div class="lg:col-span-7 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">' +
+                '<div>' +
+                  '<h3 class="font-bold text-slate-900">📊 Excel / CSV dan O\'quvchilarni Ommaviy Yuklash</h3>' +
+                  '<p class="text-xs text-slate-500">Har bir qator: <code>F.I.Sh, Telefon, Guruh nomi, Oylik narx, Ota-ona telefoni</code></p>' +
+                '</div>' +
+                '<button type="button" id="btn-dl-sample-csv" class="edu-btn px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">📥 Namuna CSV</button>' +
+              '</div>' +
+
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<input type="file" id="bulk-csv-file" accept=".csv,.txt" class="hidden" />' +
+                '<button type="button" id="btn-pick-csv-file" class="edu-btn px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">📂 .CSV Faylni Tanlash</button>' +
+                '<span class="text-xs text-slate-400">yoki pastdagi oynaga Exceldan nusxalab tashlang:</span>' +
+              '</div>' +
+
+              '<textarea id="bulk-csv-textarea" rows="7" placeholder="Aliyev Jasur, +998901112233, IELTS Intensive A1, 650000, +998909998877&#10;Karimova Nilufar, +998912223344, General English B1, 550000, +998934445566" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600"></textarea>' +
+
+              '<div class="flex flex-wrap justify-between items-center gap-2">' +
+                '<button type="button" id="btn-preview-bulk" class="edu-btn px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">👁️ Tekshirish (Preview)</button>' +
+                '<button type="button" id="btn-run-bulk-import" class="edu-btn px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow">🚀 Bazaga Ommaviy Import Qilish</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="lg:col-span-5 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">' +
+              '<h3 class="font-bold text-slate-900">🔍 Yuklanadigan Ro\'yxat Ko\'rinishi</h3>' +
+              '<div id="bulk-preview-box" class="text-xs text-slate-500 space-y-2 max-h-80 overflow-y-auto">' +
+                '<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">' +
+                  '<div class="font-bold text-slate-800">Avtomatik bajariladigan amallar:</div>' +
+                  '<div>1. Agar jadvaldagi <b>Guruh nomi</b> bazada bo\'lmasa, tizim uni avtomatik yaratadi.</div>' +
+                  '<div>2. Har bir o\'quvchiga telefon raqami login sifatida va <code>student123</code> paroli biriktiriladi.</div>' +
+                  '<div>3. Ota-ona telefoni ko\'rsatilgan bo\'lsa, ota-ona akkaunti ham avtomatik yaratilib farzandiga ulanadi.</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }
+
+      container.innerHTML =
+        '<div class="mb-6 flex flex-wrap items-center justify-between gap-4">' +
+          '<div>' +
+            '<h2 class="text-2xl font-bold text-slate-900">💳 Kassa Kesimi, Muzlatish & Ommaviy Import</h2>' +
+            '<p class="text-sm text-slate-500">Naqd, Karta va Click/Payme tushumlari nazorati, kunbay muzlatish va Excel import</p>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5 mb-6">' +
+          '<div class="edu-card bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm">' +
+            '<div class="text-[11px] font-bold uppercase text-emerald-600">💵 Naqd Kassa</div>' +
+            '<div class="text-lg font-extrabold text-slate-900 mt-0.5">' + formatSom(cashTotal) + '</div>' +
+          '</div>' +
+          '<div class="edu-card bg-white p-4 rounded-2xl border border-sky-200 shadow-sm">' +
+            '<div class="text-[11px] font-bold uppercase text-sky-600">💳 Karta (Terminal)</div>' +
+            '<div class="text-lg font-extrabold text-slate-900 mt-0.5">' + formatSom(cardTotal) + '</div>' +
+          '</div>' +
+          '<div class="edu-card bg-white p-4 rounded-2xl border border-purple-200 shadow-sm">' +
+            '<div class="text-[11px] font-bold uppercase text-purple-600">📱 Click / Payme</div>' +
+            '<div class="text-lg font-extrabold text-slate-900 mt-0.5">' + formatSom(onlineTotal) + '</div>' +
+          '</div>' +
+          '<div class="edu-card bg-white p-4 rounded-2xl border border-indigo-200 shadow-sm">' +
+            '<div class="text-[11px] font-bold uppercase text-indigo-600">📅 Bugungi Tushum</div>' +
+            '<div class="text-lg font-extrabold text-indigo-700 mt-0.5">' + formatSom(todayTotal) + '</div>' +
+          '</div>' +
+          '<div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">' +
+            '<div class="text-[11px] font-bold uppercase text-slate-500">❄️ Muzlatilgan Kredit</div>' +
+            '<div class="text-lg font-extrabold text-sky-700 mt-0.5">' + formatSom(totalFreezeCredit) + '</div>' +
+          '</div>' +
+        '</div>' +
+
+        subTabsHtml +
+        sectionHtml;
+
+      document.querySelectorAll('.kfi-tab-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activeKassaSubTab = btn.dataset.kfiTab;
+          renderKassaFreezeImportPage(container);
+        });
+      });
+
+      if (activeKassaSubTab === 'kassa') {
+        var kpStSel = document.getElementById('kp-student');
+        var kpAmtInp = document.getElementById('kp-amount');
+        if (kpStSel && kpAmtInp) {
+          var syncFee = function () {
+            var opt = kpStSel.options[kpStSel.selectedIndex];
+            if (opt && opt.dataset.fee) kpAmtInp.value = opt.dataset.fee;
+          };
+          syncFee();
+          kpStSel.addEventListener('change', syncFee);
+        }
+
+        document.getElementById('kassa-quick-pay-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          var methodVal = (document.querySelector('input[name="kpMethod"]:checked') || {}).value || 'Naqd';
+          try {
+            await api('/api/payments', {
+              method: 'POST',
+              body: JSON.stringify({
+                studentId: document.getElementById('kp-student').value,
+                amount: Number(document.getElementById('kp-amount').value),
+                date: document.getElementById('kp-date').value,
+                method: methodVal,
+                note: document.getElementById('kp-note').value
+              })
+            });
+            showToast('✅ To\'lov qabul qilindi (' + methodVal + ')!');
+            await loadState();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.getElementById('btn-export-kassa-csv').addEventListener('click', function () {
+          var lines = ['Chek,Oquvchi,Summa,Tolov_turi,Sana'];
+          payments.forEach(function (p) {
+            var st = (db.users || []).find(function (u) { return u.id === p.studentId; });
+            lines.push([
+              '"' + (p.receiptNo || p.id) + '"',
+              '"' + (st ? st.name : (p.studentName || '')) + '"',
+              Number(p.amount || 0),
+              '"' + (p.method || 'Naqd') + '"',
+              '"' + (p.date || '') + '"'
+            ].join(','));
+          });
+          downloadCsvText('kassa-hisobot-' + todayISO() + '.csv', lines.join('\n'));
+          showToast('Kassa hisoboti (.csv) yuklab olindi!');
+        });
+      }
+
+      if (activeKassaSubTab === 'freeze') {
+        var fSel = document.getElementById('frz-st-sel');
+        var fStart = document.getElementById('frz-start');
+        var fEnd = document.getElementById('frz-end');
+        var fCalcBadge = document.getElementById('freeze-live-calc');
+
+        var updateFreezePreview = function () {
+          var opt = fSel && fSel.options[fSel.selectedIndex];
+          var fee = Number((opt && opt.dataset.fee) || 650000);
+          var d1 = new Date(fStart.value || today);
+          var d2 = new Date(fEnd.value || today);
+          var days = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)) + 1);
+          var credit = Math.round((fee / 30) * days);
+          fCalcBadge.textContent = days + ' kun = +' + formatSom(credit) + ' kredit';
+        };
+        updateFreezePreview();
+        fSel.addEventListener('change', updateFreezePreview);
+        fStart.addEventListener('change', updateFreezePreview);
+        fEnd.addEventListener('change', updateFreezePreview);
+
+        document.getElementById('freeze-create-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          try {
+            await api('/api/freezes', {
+              method: 'POST',
+              body: JSON.stringify({
+                studentId: fSel.value,
+                fromDate: fStart.value,
+                toDate: fEnd.value,
+                reason: document.getElementById('frz-reason').value
+              })
+            });
+            showToast('❄️ Dars muzlatildi va balans krediti hisoblandi!');
+            await loadState();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+
+        document.querySelectorAll('.resume-freeze-btn').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            try {
+              await api('/api/freezes/' + btn.dataset.resumeFrz + '/resume', { method: 'PATCH' });
+              showToast('▶️ O\'quvchi darslarga qaytarildi!');
+              await loadState();
+            } catch (err) {
+              showToast(err.message, true);
+            }
+          });
+        });
+      }
+
+      if (activeKassaSubTab === 'import') {
+        var txtArea = document.getElementById('bulk-csv-textarea');
+        var prevBox = document.getElementById('bulk-preview-box');
+        var csvFileInp = document.getElementById('bulk-csv-file');
+
+        document.getElementById('btn-dl-sample-csv').addEventListener('click', function () {
+          var sample = [
+            'F.I.Sh,Telefon,Guruh nomi,Oylik tolov,Ota-ona telefoni',
+            'Aliyev Jasur,+998901112233,IELTS Intensive A1,650000,+998909998877',
+            'Karimova Nilufar,+998912223344,General English B1,550000,+998934445566'
+          ].join('\n');
+          downloadCsvText('namuna-oquvchilar.csv', sample);
+        });
+
+        document.getElementById('btn-pick-csv-file').addEventListener('click', function () {
+          csvFileInp.click();
+        });
+
+        csvFileInp.addEventListener('change', function (e) {
+          var f = e.target.files && e.target.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            txtArea.value = String(ev.target.result || '');
+            document.getElementById('btn-preview-bulk').click();
+          };
+          reader.readAsText(f);
+        });
+
+        document.getElementById('btn-preview-bulk').addEventListener('click', function () {
+          var rows = parseBulkCsvRows(txtArea.value);
+          if (rows.length === 0) {
+            prevBox.innerHTML = '<div class="p-3 rounded-xl bg-rose-50 text-rose-700 font-bold">Jadval qatorlari topilmadi. Format: Ism, Telefon, Guruh, Narx</div>';
+            return;
+          }
+          prevBox.innerHTML =
+            '<div class="font-bold text-emerald-700 mb-2">✅ ' + rows.length + ' nafar o\'quvchi tayyor:</div>' +
+            rows.map(function (r, idx) {
+              return '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">' +
+                '<div><b>' + (idx + 1) + '. ' + r.name + '</b> <span class="text-slate-400">(' + r.phone + ')</span></div>' +
+                '<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold">' + r.groupName + '</span>' +
+              '</div>';
+            }).join('');
+        });
+
+        document.getElementById('btn-run-bulk-import').addEventListener('click', async function () {
+          var rows = parseBulkCsvRows(txtArea.value);
+          if (rows.length === 0) {
+            showToast("Avval o'quvchilar ro'yxatini kiriting!", true);
+            return;
+          }
+          var curDb = ensureKassaAndFreezeCollections(readLocalDb());
+          if (!Array.isArray(curDb.groups)) curDb.groups = [];
+          if (!Array.isArray(curDb.users)) curDb.users = [];
+
+          var defaultTeacher = curDb.users.find(function (u) { return u.role === 'teacher'; });
+          var addedStudents = 0;
+          var addedGroups = 0;
+
+          rows.forEach(function (r) {
+            var grp = curDb.groups.find(function (g) {
+              return String(g.name || '').trim().toLowerCase() === r.groupName.toLowerCase();
+            });
+            if (!grp) {
+              grp = {
+                id: makeId('g'),
+                name: r.groupName,
+                subject: r.groupName,
+                teacherId: defaultTeacher ? defaultTeacher.id : '',
+                schedule: 'Dush-Chor-Jum 15:00',
+                room: '1-xona',
+                fee: r.fee
+              };
+              curDb.groups.push(grp);
+              addedGroups++;
+            }
+
+            var normStPhone = r.phone.replace(/\D/g, '').slice(-9);
+            var exists = curDb.users.some(function (u) {
+              return normStPhone && String(u.phone || '').replace(/\D/g, '').slice(-9) === normStPhone;
+            });
+            if (exists) return;
+
+            var stId = makeId('u');
+            curDb.users.push({
+              id: stId,
+              name: r.name,
+              role: 'student',
+              phone: r.phone,
+              login: r.phone,
+              password: 'student123',
+              groupId: grp.id
+            });
+            addedStudents++;
+
+            if (r.parentPhone) {
+              var normPPhone = r.parentPhone.replace(/\D/g, '').slice(-9);
+              var parentUser = curDb.users.find(function (u) {
+                return u.role === 'parent' && normPPhone && String(u.phone || '').replace(/\D/g, '').slice(-9) === normPPhone;
+              });
+              if (!parentUser) {
+                curDb.users.push({
+                  id: makeId('u'),
+                  name: r.name + ' (Ota-onasi)',
+                  role: 'parent',
+                  phone: r.parentPhone,
+                  login: r.parentPhone,
+                  password: 'parent123',
+                  childIds: [stId]
+                });
+              } else {
+                if (!Array.isArray(parentUser.childIds)) parentUser.childIds = [];
+                parentUser.childIds.push(stId);
+              }
+            }
+          });
+
+          curDb.auditLogs.unshift({
+            id: makeId('aud'),
+            category: 'import',
+            actor: (state.user && state.user.name) || 'Administrator',
+            action: 'Excel/CSV Ommaviy Import',
+            details: addedStudents + " nafar o'quvchi va " + addedGroups + ' ta yangi guruh yuklandi',
+            time: todayISO() + ' ' + nowHHMM()
+          });
+
+          writeLocalDb(curDb);
+          showToast('🎉 Import yakunlandi: ' + addedStudents + " ta o'quvchi va " + addedGroups + ' ta guruh!');
+          await loadState();
+        });
+      }
     }
 
   </script>
