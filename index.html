@@ -258,8 +258,136 @@
 
     const DB_STORAGE_KEY = 'educontrol_db_v3';
     const SESSION_USER_KEY = 'educontrol_user';
+    const SYNC_CONFIG_KEY = 'educontrol_sync_config_v1';
     let activeExamTimer = null;
     let activeAntiCheatCleanup = null;
+    let syncStatusState = { connected: false, mode: 'local', lastSync: null, error: '' };
+    let isPullingFromServer = false;
+
+    function getSyncConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SYNC_CONFIG_KEY) || '{}');
+        const isHttpOrigin = window.location.protocol.startsWith('http') && !window.location.hostname.includes('github.io');
+        return {
+          mode: saved.mode || (isHttpOrigin ? 'server' : 'local'),
+          serverUrl: saved.serverUrl || (isHttpOrigin ? window.location.origin : 'http://localhost:3000'),
+          supabaseUrl: saved.supabaseUrl || '',
+          supabaseKey: saved.supabaseKey || ''
+        };
+      } catch (e) {
+        return { mode: 'local', serverUrl: 'http://localhost:3000', supabaseUrl: '', supabaseKey: '' };
+      }
+    }
+
+    function saveSyncConfig(cfg) {
+      localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(cfg));
+    }
+
+    async function pushDbToServer(db) {
+      if (isPullingFromServer) return;
+      const cfg = getSyncConfig();
+      if (cfg.mode === 'local') return;
+
+      try {
+        if (cfg.mode === 'server' && cfg.serverUrl) {
+          const base = cfg.serverUrl.replace(/\/$/, '');
+          const res = await fetch(base + '/api/sync/db', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ db })
+          });
+          if (!res.ok) throw new Error('Server xatosi: ' + res.status);
+          syncStatusState = { connected: true, mode: 'server', lastSync: nowHHMM(), error: '' };
+        } else if (cfg.mode === 'supabase' && cfg.supabaseUrl && cfg.supabaseKey) {
+          const base = cfg.supabaseUrl.replace(/\/$/, '');
+          const res = await fetch(base + '/rest/v1/educontrol_state?on_conflict=id', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              apikey: cfg.supabaseKey,
+              Authorization: 'Bearer ' + cfg.supabaseKey,
+              Prefer: 'resolution=merge-duplicates'
+            },
+            body: JSON.stringify({ id: 'main', payload: db, updated_at: new Date().toISOString() })
+          });
+          if (!res.ok) throw new Error('Supabase xatosi: ' + res.status);
+          syncStatusState = { connected: true, mode: 'supabase', lastSync: nowHHMM(), error: '' };
+        }
+      } catch (err) {
+        syncStatusState = { connected: false, mode: cfg.mode, lastSync: syncStatusState.lastSync, error: err.message };
+      }
+    }
+
+    async function pullDbFromServer(silent = false) {
+      const cfg = getSyncConfig();
+      if (cfg.mode === 'local') {
+        syncStatusState = { connected: false, mode: 'local', lastSync: null, error: '' };
+        return false;
+      }
+
+      try {
+        let remoteDb = null;
+        if (cfg.mode === 'server' && cfg.serverUrl) {
+          const base = cfg.serverUrl.replace(/\/$/, '');
+          const res = await fetch(base + '/api/sync/db', { cache: 'no-store' });
+          if (!res.ok) throw new Error('Server javob bermadi (' + res.status + ')');
+          const data = await res.json();
+          remoteDb = data.db || null;
+        } else if (cfg.mode === 'supabase' && cfg.supabaseUrl && cfg.supabaseKey) {
+          const base = cfg.supabaseUrl.replace(/\/$/, '');
+          const res = await fetch(base + '/rest/v1/educontrol_state?id=eq.main&select=payload', {
+            headers: {
+              apikey: cfg.supabaseKey,
+              Authorization: 'Bearer ' + cfg.supabaseKey
+            }
+          });
+          if (!res.ok) throw new Error('Supabase javob bermadi (' + res.status + ')');
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows[0] && rows[0].payload) {
+            remoteDb = rows[0].payload;
+          }
+        }
+
+        syncStatusState = { connected: true, mode: cfg.mode, lastSync: nowHHMM(), error: '' };
+
+        if (remoteDb && Array.isArray(remoteDb.users)) {
+          const currentRaw = localStorage.getItem(DB_STORAGE_KEY);
+          const currentDb = currentRaw ? JSON.parse(currentRaw) : null;
+          const remoteTs = Number(remoteDb._updatedAt || 0);
+          const localTs = Number(currentDb?._updatedAt || 0);
+
+          if (!currentDb || remoteTs > localTs) {
+            isPullingFromServer = true;
+            localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(remoteDb));
+            isPullingFromServer = false;
+            return true;
+          } else if (localTs > remoteTs) {
+            await pushDbToServer(currentDb);
+          }
+        } else {
+          const localDb = readLocalDb();
+          await pushDbToServer(localDb);
+        }
+        return false;
+      } catch (err) {
+        syncStatusState = { connected: false, mode: cfg.mode, lastSync: syncStatusState.lastSync, error: err.message };
+        if (!silent) showToast('Server sinxronizatsiya xatosi: ' + err.message, true);
+        return false;
+      }
+    }
+
+    function startBackgroundSync() {
+      setInterval(async () => {
+        const cfg = getSyncConfig();
+        if (cfg.mode === 'local') return;
+        const hasOpenModal = document.getElementById('modal-root')?.innerHTML.trim() !== '';
+        if (hasOpenModal) return;
+        const changed = await pullDbFromServer(true);
+        if (changed && state.user) {
+          await loadState();
+        }
+      }, 6000);
+    }
 
     function shuffleArray(arr) {
       const copy = [...arr];
@@ -754,7 +882,11 @@
     }
 
     function writeLocalDb(db) {
+      db._updatedAt = Date.now();
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+      if (typeof pushDbToServer === 'function') {
+        pushDbToServer(db);
+      }
     }
 
     // LOKAL API ROUTER (server.js endpointlarini to'liq simulyatsiya qiladi)
@@ -1334,7 +1466,8 @@
         { id: 'timetable', label: 'Guruhlar Jadvali', icon: '🗓️' },
         { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
-        { id: 'telegram', label: 'Telegram Bot', icon: '✈️' }
+        { id: 'telegram', label: 'Telegram Bot', icon: '✈️' },
+        { id: 'system_sync', label: 'Baza & Server Sync', icon: '☁️' }
       ],
       teacher: [
         { id: 'teacher_home', label: 'Mening Guruhlarim', icon: '🏫' },
@@ -1926,6 +2059,9 @@
           break;
         case 'homeworks':
           renderHomeworksModule(main);
+          break;
+        case 'system_sync':
+          renderSystemBackupAndSync(main);
           break;
         case 'parent_payments':
           renderParentPayments(main);
@@ -6242,8 +6378,299 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
       renderGradeModal();
     }
 
-    // Ilovani ishga tushirish
-    loadState();
+    // ==================== BAZA ZAXIRASI (JSON BACKUP) VA SERVER SYNC ====================
+    function downloadDatabaseJson(customPrefix = 'educontrol-backup') {
+      const db = readLocalDb();
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = customPrefix + '-' + todayISO() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Baza zaxira fayli (.json) yuklab olindi!');
+    }
+
+    function renderSystemBackupAndSync(container) {
+      const db = readLocalDb();
+      const cfg = getSyncConfig();
+      const studentCount = (db.users || []).filter((u) => u.role === 'student').length;
+      const teacherCount = (db.users || []).filter((u) => u.role === 'teacher').length;
+      const dbSizeKb = Math.max(1, Math.round(JSON.stringify(db).length / 1024));
+
+      container.innerHTML = `
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">☁️ Baza Zaxirasi (JSON Backup) & Server Sinxronizatsiya</h2>
+            <p class="text-sm text-slate-500">Ma'lumotlarni kompyuterga saqlash, yangi markaz uchun tozalash va barcha qurilmalarni ulash</p>
+          </div>
+          <div class="px-3.5 py-2 rounded-xl border text-xs font-extrabold ${
+            cfg.mode === 'local'
+              ? 'bg-amber-50 border-amber-200 text-amber-800'
+              : syncStatusState.connected
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }">
+            ${
+              cfg.mode === 'local'
+                ? '💻 Faqat shu brauzer (Local Mode)'
+                : syncStatusState.connected
+                ? '🟢 Server ulangan (' + (syncStatusState.lastSync || 'Faol') + ')'
+                : '🔴 Serverga ulanmagan'
+            }
+          </div>
+        </div>
+
+        <!-- Joriy baza statistikasi -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3.5 mb-6">
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">O'quvchilar</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-0.5">${studentCount} nafar</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Guruhlar</div>
+            <div class="text-xl font-extrabold text-slate-900 mt-0.5">${(db.groups || []).length} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">To'lov Cheklari</div>
+            <div class="text-xl font-extrabold text-emerald-600 mt-0.5">${(db.payments || []).length} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Mock Testlar</div>
+            <div class="text-xl font-extrabold text-indigo-600 mt-0.5">${(db.tests || []).length} ta</div>
+          </div>
+          <div class="edu-card bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Baza Hajmi</div>
+            <div class="text-xl font-extrabold text-slate-700 mt-0.5">${dbSizeKb} KB</div>
+          </div>
+        </div>
+
+        <!-- 1. JSON Backup & Clean Start -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl font-bold">📥</div>
+              <h3 class="font-bold text-lg text-slate-900">1. Baza Eksport (JSON Backup)</h3>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Barcha o'quvchilar, guruhlar, to'lovlar, davomat va mock test natijalarini bitta <code>.json</code> fayl qilib kompyuterga saqlang. Har kuni ish oxirida yuklab olish tavsiya etiladi.
+              </p>
+            </div>
+            <button type="button" id="btn-export-json" class="edu-btn w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow">
+              📥 JSON Zaxira Faylini Yuklab Olish
+            </button>
+          </div>
+
+          <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl font-bold">📤</div>
+              <h3 class="font-bold text-lg text-slate-900">2. Baza Import (Fayldan Tiklash)</h3>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Avval saqlangan <code>.json</code> zaxira faylini tanlang. Boshqa kompyuterdan ko'chirilgan bazani ham 1 soniyada yuklash mumkin.
+              </p>
+            </div>
+            <div>
+              <input type="file" id="input-import-json" accept=".json,application/json" class="hidden" />
+              <button type="button" id="btn-import-json" class="edu-btn w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow">
+                📤 JSON Faylni Tanlash va Yuklash
+              </button>
+            </div>
+          </div>
+
+          <div class="edu-card bg-white p-6 rounded-2xl border border-rose-200 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl font-bold">🧹</div>
+              <h3 class="font-bold text-lg text-slate-900">3. Yangi Markaz Uchun "Toza Start"</h3>
+              <p class="text-xs text-slate-500 leading-relaxed">
+                Sinov (demo) o'quvchilar, guruhlar va sun'iy to'lovlarni tozalab, real o'quv markaz ma'lumotlarini noldan kiritishga tayyorlaydi.
+              </p>
+            </div>
+            <button type="button" id="btn-clean-start" class="edu-btn w-full py-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl shadow">
+              🧹 Demo Ma'lumotlarni Tozalash
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. Ko'p qurilmali umumiy serverga ulash -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="font-bold text-lg text-slate-900">🌐 Umumiy Serverga Ulash (Resepshen + O'qituvchilar + O'quvchilar)</h3>
+              <p class="text-xs text-slate-500">Barcha kompyuter va telefonlar bitta umumiy bazada sinxron ishlashi uchun ulanish rejimini tanlang</p>
+            </div>
+            <button type="button" id="btn-force-sync-now" class="edu-btn px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-bold">
+              🔄 Hozir sinxronlash
+            </button>
+          </div>
+
+          ${
+            syncStatusState.error
+              ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+                  ⚠️ Ulanish xatosi: ${syncStatusState.error}
+                </div>`
+              : ''
+          }
+
+          <form id="sync-settings-form" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <label class="p-4 rounded-xl border cursor-pointer transition ${cfg.mode === 'local' ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200'}">
+                <div class="flex items-center gap-2 font-bold text-sm text-slate-900">
+                  <input type="radio" name="syncMode" value="local" ${cfg.mode === 'local' ? 'checked' : ''} />
+                  <span>💻 Local Mode (1 kompyuter)</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Ma'lumotlar faqat shu brauzerda saqlanadi. JSON Backup orqali ko'chiriladi.</p>
+              </label>
+
+              <label class="p-4 rounded-xl border cursor-pointer transition ${cfg.mode === 'server' ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200'}">
+                <div class="flex items-center gap-2 font-bold text-sm text-slate-900">
+                  <input type="radio" name="syncMode" value="server" ${cfg.mode === 'server' ? 'checked' : ''} />
+                  <span>🖥️ Node.js Server (Wi-Fi / VPS)</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Markaz Wi-Fi tarmog'idagi barcha qurilmalarni <code>node server.js</code> orqali bog'laydi.</p>
+              </label>
+
+              <label class="p-4 rounded-xl border cursor-pointer transition ${cfg.mode === 'supabase' ? 'border-indigo-600 bg-indigo-50/50' : 'border-slate-200'}">
+                <div class="flex items-center gap-2 font-bold text-sm text-slate-900">
+                  <input type="radio" name="syncMode" value="supabase" ${cfg.mode === 'supabase' ? 'checked' : ''} />
+                  <span>⚡ Supabase Cloud (PostgreSQL)</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">Istalgan joydan internet orqali bulutli bazaga ulanish.</p>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Node.js Server Manzil (URL)</label>
+                <input id="sync-server-url" value="${cfg.serverUrl}" placeholder="http://192.168.1.10:3000" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-300 rounded-xl" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Supabase URL (ixtiyoriy)</label>
+                  <input id="sync-supa-url" value="${cfg.supabaseUrl}" placeholder="https://xyz.supabase.co" class="w-full px-3 py-2.5 text-xs font-mono border border-slate-300 rounded-xl" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 mb-1">Supabase Anon Key</label>
+                  <input id="sync-supa-key" type="password" value="${cfg.supabaseKey}" placeholder="eyJhbGci..." class="w-full px-3 py-2.5 text-xs font-mono border border-slate-300 rounded-xl" />
+                </div>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+              <div class="font-bold text-slate-800">💡 Markaz ichida barcha kompyuter va telefonlarni ulash yo'riqnomasi:</div>
+              <div>1. Asosiy kompyuterda terminalda <code>node server.js</code> buyrug'ini ishga tushiring.</div>
+              <div>2. Terminalda chiqqan Wi-Fi manzilini (masalan, <code>http://192.168.1.15:3000</code>) o'qituvchilar va o'quvchilar brauzerida oching — barcha o'zgarishlar 6 soniya ichida sinxronlanadi.</div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="edu-btn px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow">
+                💾 Ulanish Sozlamalarini Saqlash
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        downloadDatabaseJson('educontrol-backup');
+      });
+
+      const fileInput = document.getElementById('input-import-json');
+      document.getElementById('btn-import-json').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const imported = JSON.parse(String(ev.target.result || ''));
+            if (!imported || !Array.isArray(imported.users) || !Array.isArray(imported.groups)) {
+              throw new Error("Noto'g'ri EDUCONTROL zaxira fayli!");
+            }
+            writeLocalDb(imported);
+            showToast('Baza muvaffaqiyatli tiklandi! (' + imported.users.length + ' ta foydalanuvchi)');
+            await loadState();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btn-clean-start').addEventListener('click', () => {
+        const modalRoot = document.getElementById('modal-root');
+        modalRoot.innerHTML = `
+          <div class="modal-backdrop">
+            <div class="modal-panel max-w-md p-6 space-y-4">
+              <h3 class="text-lg font-bold text-slate-900">🧹 Yangi Markaz Uchun "Toza Start"</h3>
+              <p class="text-xs text-slate-600 leading-relaxed">
+                Barcha demo o'quvchilar, guruhlar, to'lov cheklari, davomat va test natijalari o'chiriladi. Faqat <b>Administrator</b> akkauntingiz saqlanib qoladi.
+              </p>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                Tavsiya: Tozalashdan oldin <b>"Zaxira olib tozalash"</b> tugmasini bosing.
+              </div>
+              <div class="flex flex-wrap justify-end gap-2 pt-2">
+                <button type="button" id="cancel-clean-btn" class="edu-btn px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Bekor qilish</button>
+                <button type="button" id="backup-and-clean-btn" class="edu-btn px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl">
+                  📥 Zaxira olib tozalash
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('cancel-clean-btn').addEventListener('click', closeModal);
+        document.getElementById('backup-and-clean-btn').addEventListener('click', async () => {
+          downloadDatabaseJson('educontrol-before-reset');
+          const adminUser = (db.users || []).find((u) => u.role === 'admin') || state.user;
+          const cleanDb = {
+            users: [adminUser],
+            groups: [],
+            payments: [],
+            expenses: [],
+            attendanceRecords: [],
+            leads: [],
+            tests: [],
+            homeworks: [],
+            customFlashcards: [],
+            flashcardProgress: {},
+            telegramLogs: []
+          };
+          writeLocalDb(cleanDb);
+          closeModal();
+          showToast('Tizim tozalandi! Endi yangi o\'quv markaz ma\'lumotlarini kiritishingiz mumkin.');
+          await loadState();
+        });
+      });
+
+      document.getElementById('sync-settings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const selectedMode = document.querySelector('input[name="syncMode"]:checked')?.value || 'local';
+        const nextCfg = {
+          mode: selectedMode,
+          serverUrl: document.getElementById('sync-server-url').value.trim(),
+          supabaseUrl: document.getElementById('sync-supa-url').value.trim(),
+          supabaseKey: document.getElementById('sync-supa-key').value.trim()
+        };
+        saveSyncConfig(nextCfg);
+        await pullDbFromServer(false);
+        showToast('Sinxronizatsiya sozlamalari saqlandi!');
+        await loadState();
+      });
+
+      document.getElementById('btn-force-sync-now').addEventListener('click', async () => {
+        await pullDbFromServer(false);
+        showToast(syncStatusState.connected ? '✅ Server bilan sinxronlandi!' : 'Local rejim faol');
+        await loadState();
+      });
+    }
+
+    async function bootstrapApp() {
+      await pullDbFromServer(true);
+      await loadState();
+      startBackgroundSync();
+    }
+
+    bootstrapApp();
   </script>
 </body>
 </html>
