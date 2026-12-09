@@ -1467,6 +1467,7 @@
         { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
         { id: 'leaderboard', label: 'Reyting (Leaderboard)', icon: '🏆' },
         { id: 'telegram', label: 'Telegram Bot', icon: '✈️' },
+        { id: 'branding', label: 'Markaz Brendingi', icon: '🎨' },
         { id: 'system_sync', label: 'Baza & Server Sync', icon: '☁️' }
       ],
       teacher: [
@@ -2060,6 +2061,9 @@
           break;
         case 'homeworks':
           renderHomeworksModule(main);
+          break;
+        case 'branding':
+          renderWhiteLabelBrandingPage(main);
           break;
         case 'system_sync':
           renderSystemBackupAndSync(main);
@@ -6872,6 +6876,851 @@ Izoh: "Ubiquitous" hamma joyda uchraydigan degan ma'noni bildiradi.`;
       };
     })();
 
+    
+    // ==================== WHITE-LABEL BRENDING VA REKVIZITLAR ====================
+    var BRANDING_STORAGE_KEY = 'educontrol_branding_v1';
+
+    function getDefaultBranding() {
+      return {
+        centerName: 'EDUCONTROL',
+        tagline: "O'quv markazini boshqarish va Mock-Lab imtihon tizimi",
+        logoDataUrl: '',
+        phone: '+998 90 123 45 67',
+        address: 'Toshkent shahri',
+        directorName: "O'quv markaz direktori",
+        receiptFooter: "To'lovingiz uchun rahmat! Ushbu chek tizim orqali tasdiqlangan."
+      };
+    }
+
+    function getCenterBranding() {
+      var def = getDefaultBranding();
+      try {
+        var db = readLocalDb();
+        if (db && db.branding && typeof db.branding === 'object') {
+          return Object.assign({}, def, db.branding);
+        }
+      } catch (e) {}
+      try {
+        var cached = JSON.parse(localStorage.getItem(BRANDING_STORAGE_KEY) || 'null');
+        if (cached && typeof cached === 'object') {
+          return Object.assign({}, def, cached);
+        }
+      } catch (e) {}
+      return def;
+    }
+
+    function saveCenterBranding(nextBranding) {
+      var merged = Object.assign({}, getDefaultBranding(), nextBranding || {});
+      merged.centerName = String(merged.centerName || 'EDUCONTROL').trim() || 'EDUCONTROL';
+      merged.tagline = String(merged.tagline || '').trim();
+      merged.phone = String(merged.phone || '').trim();
+      merged.address = String(merged.address || '').trim();
+      merged.directorName = String(merged.directorName || '').trim();
+      merged.receiptFooter = String(merged.receiptFooter || '').trim();
+      merged.logoDataUrl = String(merged.logoDataUrl || '').trim();
+
+      localStorage.setItem(BRANDING_STORAGE_KEY, JSON.stringify(merged));
+      var db = readLocalDb();
+      db.branding = merged;
+      writeLocalDb(db);
+      applyWhiteLabelBrandingEverywhere();
+      return merged;
+    }
+
+    function renderBrandLogoBadge(branding, sizeClass) {
+      var sz = sizeClass || 'w-14 h-14 text-2xl';
+      var letter = (branding.centerName || 'E').trim().charAt(0).toUpperCase() || 'E';
+      if (branding.logoDataUrl) {
+        return '<div class="' + sz + ' rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0">' +
+          '<img src="' + branding.logoDataUrl + '" alt="' + branding.centerName + '" class="w-full h-full object-cover" />' +
+        '</div>';
+      }
+      return '<div class="' + sz + ' rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-extrabold shadow-lg shadow-indigo-600/25 shrink-0">' +
+        letter +
+      '</div>';
+    }
+
+    function applyWhiteLabelBrandingEverywhere() {
+      var b = getCenterBranding();
+      document.title = b.centerName + " — O'quv Markazi Boshqaruv Tizimi";
+
+      // Sidebar va yuqori paneldagi nom va logotipni yangilash
+      var aside = document.querySelector('aside');
+      if (aside) {
+        var walker = document.createTreeWalker(aside, NodeFilter.SHOW_TEXT, null);
+        var node;
+        while ((node = walker.nextNode())) {
+          if (node.nodeValue && node.nodeValue.trim() === 'EDUCONTROL') {
+            node.nodeValue = b.centerName;
+          }
+        }
+        var firstBadge = aside.querySelector('div');
+        if (firstBadge && b.logoDataUrl) {
+          var logoCandidates = aside.querySelectorAll('div');
+          for (var i = 0; i < Math.min(logoCandidates.length, 8); i++) {
+            var el = logoCandidates[i];
+            if (el.children.length === 0 && el.textContent.trim() === 'E' && el.className.indexOf('rounded') !== -1) {
+              el.innerHTML = '<img src="' + b.logoDataUrl + '" alt="Logo" class="w-full h-full object-cover rounded-xl" />';
+              el.classList.remove('bg-indigo-600');
+              el.classList.add('overflow-hidden', 'bg-white');
+              break;
+            }
+          }
+        }
+      }
+
+      // Modal oynadagi To'lov cheki va QR sertifikatga rekvizitlarni avtomatik qo'shish
+      var modalRoot = document.getElementById('modal-root');
+      if (!modalRoot || !modalRoot.innerHTML.trim()) return;
+      var panel = modalRoot.querySelector('.modal-panel') || modalRoot.firstElementChild;
+      if (!panel) return;
+
+      var fullText = panel.textContent || '';
+      var isReceiptModal =
+        (fullText.indexOf('Chek') !== -1 || fullText.indexOf('Kvitansiya') !== -1) &&
+        (fullText.indexOf("so'm") !== -1 || fullText.indexOf("To'lov") !== -1) &&
+        fullText.indexOf('SERTIFIKAT') === -1;
+
+      if (isReceiptModal && !panel.querySelector('[data-whitelabel-receipt="1"]')) {
+        var headerBanner = document.createElement('div');
+        headerBanner.setAttribute('data-whitelabel-receipt', '1');
+        headerBanner.className = 'mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3';
+        headerBanner.innerHTML =
+          '<div class="flex items-center gap-3">' +
+            renderBrandLogoBadge(b, 'w-11 h-11 text-lg') +
+            '<div>' +
+              '<div class="font-extrabold text-sm text-slate-900">' + b.centerName + '</div>' +
+              (b.address ? '<div class="text-[11px] text-slate-500">📍 ' + b.address + '</div>' : '') +
+              (b.phone ? '<div class="text-[11px] text-slate-500">📞 ' + b.phone + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">RASMIY CHEK</span>';
+
+        var firstChild = panel.firstElementChild;
+        if (firstChild && firstChild.nextSibling) {
+          panel.insertBefore(headerBanner, firstChild.nextSibling);
+        } else {
+          panel.prepend(headerBanner);
+        }
+
+        if (b.receiptFooter) {
+          var footerBanner = document.createElement('div');
+          footerBanner.className = 'mt-3 pt-2.5 border-t border-dashed border-slate-300 text-center text-[11px] text-slate-500';
+          footerBanner.textContent = b.receiptFooter;
+          panel.appendChild(footerBanner);
+        }
+      }
+
+      var isCertModal = fullText.indexOf('SERTIFIKAT') !== -1 || fullText.indexOf('CERT-') !== -1;
+      if (isCertModal && !panel.querySelector('[data-whitelabel-cert="1"]')) {
+        var certWalker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT, null);
+        var cNode;
+        while ((cNode = certWalker.nextNode())) {
+          if (cNode.nodeValue && cNode.nodeValue.indexOf('EDUCONTROL') !== -1) {
+            cNode.nodeValue = cNode.nodeValue.replace(/EDUCONTROL/g, b.centerName);
+          }
+        }
+        var certMeta = document.createElement('div');
+        certMeta.setAttribute('data-whitelabel-cert', '1');
+        certMeta.className = 'mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500';
+        certMeta.innerHTML =
+          '<span>🏛️ <b>' + b.centerName + '</b>' + (b.address ? ' • ' + b.address : '') + (b.phone ? ' • ' + b.phone : '') + '</span>' +
+          (b.directorName ? '<span>✍️ Tasdiqladi: <b>' + b.directorName + '</b></span>' : '');
+        panel.appendChild(certMeta);
+      }
+    }
+
+    (function observeBrandingUpdates() {
+      var observer = new MutationObserver(function () {
+        applyWhiteLabelBrandingEverywhere();
+      });
+      if (document.body) {
+        observer.observe(document.body, { childList: true, subtree: true });
+      }
+    })();
+
+    function renderWhiteLabelBrandingPage(container) {
+      var b = getCenterBranding();
+      var logoPreview = renderBrandLogoBadge(b, 'w-14 h-14 text-2xl');
+
+      container.innerHTML =
+        '<div class="mb-6 flex flex-wrap items-center justify-between gap-4">' +
+          '<div>' +
+            '<h2 class="text-2xl font-bold text-slate-900">🎨 Markaz Brendingi va Rekvizitlar (White-Label)</h2>' +
+            '<p class="text-sm text-slate-500">Kiritilgan nom, logotip va aloqa ma\'lumotlari kirish sahifasiga, to\'lov cheklariga va QR-sertifikatlarga avtomatik tushadi</p>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">' +
+          '<form id="whitelabel-branding-form" class="lg:col-span-7 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">' +
+            '<h3 class="font-bold text-slate-900 border-b border-slate-100 pb-3">🏛️ O\'quv Markaz Ma\'lumotlari</h3>' +
+
+            '<div class="flex flex-wrap items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">' +
+              '<div id="wl-logo-preview-box">' + logoPreview + '</div>' +
+              '<div class="space-y-2 flex-1 min-w-[200px]">' +
+                '<div class="text-xs font-bold text-slate-700">Markaz Logotipi (PNG, JPG, SVG)</div>' +
+                '<div class="flex flex-wrap gap-2">' +
+                  '<input type="file" id="wl-logo-file" accept="image/*" class="hidden" />' +
+                  '<button type="button" id="wl-upload-logo-btn" class="edu-btn px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">🖼️ Logotip yuklash</button>' +
+                  '<button type="button" id="wl-clear-logo-btn" class="edu-btn px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold">Olib tashlash</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">O\'quv markaz nomi *</label>' +
+                '<input id="wl-center-name" required value="' + b.centerName.replace(/"/g, '&quot;') + '" placeholder="Masalan: SMART ACADEMY" class="w-full px-3.5 py-2.5 text-sm font-bold border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Telefon raqami *</label>' +
+                '<input id="wl-phone" value="' + b.phone.replace(/"/g, '&quot;') + '" placeholder="+998 90 123 45 67" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<div class="sm:col-span-2">' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Shior / Qisqa tavsif (Kirish sahifasida ko\'rinadi)</label>' +
+                '<input id="wl-tagline" value="' + b.tagline.replace(/"/g, '&quot;') + '" placeholder="Sifatli ta\'lim va zamonaviy imtihon tizimi" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Manzil (Chek va Sertifikatda chiqadi)</label>' +
+                '<input id="wl-address" value="' + b.address.replace(/"/g, '&quot;') + '" placeholder="Toshkent sh., Yunusobod tumani" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Direktor / Mas\'ul shaxs (Sertifikat imzosi)</label>' +
+                '<input id="wl-director" value="' + b.directorName.replace(/"/g, '&quot;') + '" placeholder="A. Karimov — Markaz direktori" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl" />' +
+              '</div>' +
+              '<div class="sm:col-span-2">' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">To\'lov cheki pastki matni</label>' +
+                '<input id="wl-receipt-footer" value="' + b.receiptFooter.replace(/"/g, '&quot;') + '" class="w-full px-3.5 py-2.5 text-xs border border-slate-300 rounded-xl" />' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="flex justify-end pt-2">' +
+              '<button type="submit" class="edu-btn px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow">' +
+                '💾 Brending va Rekvizitlarni Saqlash' +
+              '</button>' +
+            '</div>' +
+          '</form>' +
+
+          '<div class="lg:col-span-5 space-y-4">' +
+            '<div class="edu-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">' +
+              '<div class="text-xs font-extrabold uppercase text-slate-400">1. Kirish Sahifasi Ko\'rinishi</div>' +
+              '<div class="p-4 rounded-2xl bg-slate-900 text-white text-center space-y-2">' +
+                '<div class="flex justify-center">' + renderBrandLogoBadge(b, 'w-12 h-12 text-xl') + '</div>' +
+                '<div class="font-extrabold text-base">' + b.centerName + '</div>' +
+                '<div class="text-[11px] text-slate-300">' + b.tagline + '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="edu-card bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">' +
+              '<div class="text-xs font-extrabold uppercase text-slate-400">2. To\'lov Cheki va QR Sertifikat Sarlavhasi</div>' +
+              '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">' +
+                '<div class="flex items-center gap-3">' +
+                  renderBrandLogoBadge(b, 'w-10 h-10 text-base') +
+                  '<div>' +
+                    '<div class="font-extrabold text-slate-900">' + b.centerName + '</div>' +
+                    '<div class="text-[11px] text-slate-500">📍 ' + (b.address || 'Manzil') + ' • 📞 ' + (b.phone || 'Telefon') + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="pt-2 border-t border-dashed border-slate-300 text-[11px] text-slate-500">' + b.receiptFooter + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
+      var currentLogoDataUrl = b.logoDataUrl || '';
+      var fileInp = document.getElementById('wl-logo-file');
+      document.getElementById('wl-upload-logo-btn').addEventListener('click', function () {
+        fileInp.click();
+      });
+
+      fileInp.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var img = new Image();
+          img.onload = function () {
+            var canvas = document.createElement('canvas');
+            var maxSide = 220;
+            var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            currentLogoDataUrl = canvas.toDataURL('image/png');
+            document.getElementById('wl-logo-preview-box').innerHTML = renderBrandLogoBadge(
+              Object.assign({}, b, { logoDataUrl: currentLogoDataUrl }),
+              'w-14 h-14 text-2xl'
+            );
+            showToast('Logotip yuklandi! Saqlash tugmasini bosing.');
+          };
+          img.src = String(ev.target.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('wl-clear-logo-btn').addEventListener('click', function () {
+        currentLogoDataUrl = '';
+        document.getElementById('wl-logo-preview-box').innerHTML = renderBrandLogoBadge(
+          Object.assign({}, b, { logoDataUrl: '' }),
+          'w-14 h-14 text-2xl'
+        );
+      });
+
+      document.getElementById('whitelabel-branding-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        saveCenterBranding({
+          centerName: document.getElementById('wl-center-name').value,
+          phone: document.getElementById('wl-phone').value,
+          tagline: document.getElementById('wl-tagline').value,
+          address: document.getElementById('wl-address').value,
+          directorName: document.getElementById('wl-director').value,
+          receiptFooter: document.getElementById('wl-receipt-footer').value,
+          logoDataUrl: currentLogoDataUrl
+        });
+        showToast('✅ Markaz brendingi va rekvizitlari saqlandi!');
+        await loadState();
+      });
+    }
+
+    // ==================== YANGILANGAN LOGIN, RO'YXATDAN O'TISH VA PAROLNI TIKLASH ====================
+    (function setupCompleteAuthPages() {
+      var activeAuthView = 'login'; // 'login' | 'register' | 'forgot'
+      var recoveryState = { step: 1, userId: '', userName: '', userLogin: '', otpCode: '', viaTelegram: false };
+
+      function normDigits9(val) {
+        var raw = String(val || '').trim().toLowerCase();
+        var digits = raw.replace(/\D/g, '');
+        if (digits.length >= 9) return digits.slice(-9);
+        return raw;
+      }
+
+      function defPassRole(role) {
+        if (role === 'admin') return 'admin123';
+        if (role === 'teacher') return 'teacher123';
+        if (role === 'parent') return 'parent123';
+        return 'student123';
+      }
+
+      function ensureHealthyDbUsers() {
+        var db = readLocalDb();
+        var needsSeed =
+          !Array.isArray(db.users) ||
+          db.users.length === 0 ||
+          !db.users.some(function (u) { return u && u.role === 'admin'; });
+
+        if (needsSeed && typeof createSeedDatabase === 'function') {
+          var seed = createSeedDatabase();
+          var existing = Array.isArray(db.users) ? db.users : [];
+          db.users = (seed.users || []).concat(existing);
+        }
+
+        db.users = (db.users || []).map(function (u, idx) {
+          var fallbackLogin = u.role === 'admin' ? 'admin' : (u.phone || u.email || 'user' + (idx + 1));
+          return Object.assign({}, u, {
+            login: String(u.login || fallbackLogin).trim(),
+            password: String(u.password || defPassRole(u.role)).trim()
+          });
+        });
+
+        writeLocalDb(db);
+        return db;
+      }
+
+      function matchUserAccount(u, rawLogin, rawPass) {
+        var inRaw = String(rawLogin || '').trim().toLowerCase();
+        var inNorm = normDigits9(rawLogin);
+        var inPass = String(rawPass || '').trim();
+        var uPass = String(u.password || defPassRole(u.role)).trim();
+        if (!inRaw || !inPass || uPass !== inPass) return false;
+
+        var keys = [
+          String(u.login || '').trim().toLowerCase(),
+          normDigits9(u.login),
+          String(u.phone || '').trim().toLowerCase(),
+          normDigits9(u.phone),
+          String(u.email || '').trim().toLowerCase(),
+          String(u.name || '').trim().toLowerCase(),
+          u.role === 'admin' ? 'admin' : ''
+        ].filter(Boolean);
+
+        return keys.indexOf(inRaw) !== -1 || keys.indexOf(inNorm) !== -1;
+      }
+
+      window.renderLogin = renderLogin = function () {
+        var app = document.getElementById('app');
+        var cfg = typeof getSyncConfig === 'function' ? getSyncConfig() : { hideDemoHints: false };
+        var db = ensureHealthyDbUsers();
+        var brand = getCenterBranding();
+        var groups = db.groups || [];
+
+        var headerHtml =
+          '<div class="text-center space-y-2">' +
+            '<div class="flex justify-center">' + renderBrandLogoBadge(brand, 'w-14 h-14 text-2xl') + '</div>' +
+            '<h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">' + brand.centerName + '</h1>' +
+            '<p class="text-xs text-slate-500">' + brand.tagline + '</p>' +
+          '</div>' +
+          '<div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-100 border border-slate-200/80 text-xs font-extrabold">' +
+            '<button type="button" data-auth-tab="login" class="auth-tab-btn py-2 rounded-xl transition ' +
+              (activeAuthView === 'login' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900') + '">🔐 Kirish</button>' +
+            '<button type="button" data-auth-tab="register" class="auth-tab-btn py-2 rounded-xl transition ' +
+              (activeAuthView === 'register' ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900') + '">📝 Ro\'yxatdan o\'tish</button>' +
+          '</div>';
+
+        var bodyHtml = '';
+
+        if (activeAuthView === 'login') {
+          var hintsHtml = (db.users || [])
+            .map(function (u) {
+              return (
+                '<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/70 last:border-0">' +
+                  '<span><b>' + u.name + '</b> <span class="text-slate-400">(' + u.role + ')</span></span>' +
+                  '<span>login: <code class="text-indigo-700 font-bold">' + (u.login || u.phone) + '</code> | parol: <code class="text-emerald-700 font-bold">' + u.password + '</code></span>' +
+                '</div>'
+              );
+            })
+            .join('');
+
+          bodyHtml =
+            '<form id="secure-login-form" class="space-y-4">' +
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1.5">Telefon raqam yoki Login *</label>' +
+                '<input id="login-identifier" type="text" required autocomplete="username" placeholder="Masalan: +998 90 123 45 67 yoki admin" class="w-full px-4 py-3 text-sm font-medium border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+              '</div>' +
+
+              '<div>' +
+                '<div class="flex items-center justify-between mb-1.5">' +
+                  '<label class="block text-xs font-bold text-slate-600">Parol *</label>' +
+                  '<button type="button" id="go-forgot-btn" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline">Login yoki parolni unutdingizmi?</button>' +
+                '</div>' +
+                '<div class="relative">' +
+                  '<input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-4 py-3 pr-11 text-sm font-medium border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+                  '<button type="button" id="toggle-pass-vis" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-sm">👁️</button>' +
+                '</div>' +
+              '</div>' +
+
+              '<div id="login-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>' +
+
+              '<button type="submit" class="edu-btn w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold rounded-xl shadow-lg shadow-indigo-600/25 transition">' +
+                '🔐 Tizimga kirish' +
+              '</button>' +
+
+              '<div class="text-center text-xs text-slate-500 pt-1">' +
+                'Yangi o\'quvchimisiz? <button type="button" id="go-register-link" class="font-bold text-indigo-600 hover:underline">Ro\'yxatdan o\'tish →</button>' +
+              '</div>' +
+            '</form>' +
+
+            (!cfg.hideDemoHints
+              ? '<details class="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600">' +
+                  '<summary class="font-bold text-slate-700 cursor-pointer select-none">ℹ️ Mavjud Login va Parollar (Sinov rejimi)</summary>' +
+                  '<div class="mt-2 pt-2 border-t border-slate-200 font-mono text-[11px] max-h-36 overflow-y-auto">' + hintsHtml + '</div>' +
+                '</details>'
+              : '');
+        } else if (activeAuthView === 'register') {
+          var groupOpts = groups.map(function (g) {
+            return '<option value="' + g.id + '">' + g.name + ' (' + (g.schedule || 'Jadval') + ')</option>';
+          }).join('');
+
+          bodyHtml =
+            '<form id="public-register-form" class="space-y-3.5">' +
+              '<div class="grid grid-cols-2 gap-2 text-xs">' +
+                '<label class="p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 font-bold text-slate-800 cursor-pointer bg-slate-50">' +
+                  '<input type="radio" name="regRole" value="student" checked /> <span>🎓 O\'quvchi</span>' +
+                '</label>' +
+                '<label class="p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 font-bold text-slate-800 cursor-pointer bg-slate-50">' +
+                  '<input type="radio" name="regRole" value="parent" /> <span>👨‍👩‍👧 Ota-ona</span>' +
+                '</label>' +
+              '</div>' +
+
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">To\'liq ism-familiyangiz (F.I.Sh) *</label>' +
+                '<input id="reg-fullname" type="text" required placeholder="Masalan: Karimov Sardor" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+              '</div>' +
+
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Telefon raqamingiz (Login bo\'ladi) *</label>' +
+                '<input id="reg-phone" type="tel" required placeholder="+998 90 123 45 67" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600" />' +
+              '</div>' +
+
+              '<div>' +
+                '<label class="block text-xs font-bold text-slate-600 mb-1">Kurs / Guruhni tanlang (ixtiyoriy)</label>' +
+                '<select id="reg-group" class="w-full px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white">' +
+                  '<option value="">Hali tanlanmagan (Sinov darsiga yozilish)</option>' +
+                  groupOpts +
+                '</select>' +
+              '</div>' +
+
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Parol yarating *</label>' +
+                  '<input id="reg-pass" type="password" required minlength="4" placeholder="Kamida 4 belgi" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-xs font-bold text-slate-600 mb-1">Parolni tasdiqlang *</label>' +
+                  '<input id="reg-pass-confirm" type="password" required minlength="4" placeholder="Qayta kiriting" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+                '</div>' +
+              '</div>' +
+
+              '<div id="reg-error-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>' +
+
+              '<button type="submit" class="edu-btn w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold rounded-xl shadow-lg transition">' +
+                '✅ Ro\'yxatdan o\'tish va Kirish' +
+              '</button>' +
+            '</form>';
+        } else {
+          // 'forgot' view
+          bodyHtml =
+            '<div class="space-y-4">' +
+              '<div class="flex items-center justify-between border-b border-slate-100 pb-2.5">' +
+                '<h2 class="font-bold text-sm text-slate-900">🔑 Login yoki Parolni Tiklash</h2>' +
+                '<button type="button" id="back-to-login-btn" class="text-xs font-bold text-indigo-600 hover:underline">← Kirishga qaytish</button>' +
+              '</div>' +
+
+              (recoveryState.step === 1
+                ? '<form id="forgot-step1-form" class="space-y-3.5">' +
+                    '<p class="text-xs text-slate-500 leading-relaxed">Ro\'yxatdan o\'tgan telefon raqamingizni yoki to\'liq ismingizni kiriting — tizim loginingizni ko\'rsatadi va yangi parol o\'rnatishga yordam beradi.</p>' +
+                    '<div>' +
+                      '<label class="block text-xs font-bold text-slate-600 mb-1">Telefon raqam yoki F.I.Sh *</label>' +
+                      '<input id="forgot-query" type="text" required placeholder="+998 90 123 45 67 yoki Ism Familiya" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+                    '</div>' +
+                    '<div id="forgot-err-box" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>' +
+                    '<button type="submit" class="edu-btn w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-xl shadow">' +
+                      '🔍 Hisobni Izlash' +
+                    '</button>' +
+                  '</form>'
+                : '<form id="forgot-step2-form" class="space-y-3.5">' +
+                    '<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 space-y-1">' +
+                      '<div class="font-bold">✅ Hisob topildi: ' + recoveryState.userName + '</div>' +
+                      '<div>Sizning kirish loginingiz: <code class="px-2 py-0.5 rounded bg-white border border-emerald-300 font-extrabold text-indigo-700">' + recoveryState.userLogin + '</code></div>' +
+                    '</div>' +
+                    (recoveryState.viaTelegram
+                      ? '<div>' +
+                          '<label class="block text-xs font-bold text-slate-600 mb-1">Telegramga yuborilgan 4 xonali kod *</label>' +
+                          '<input id="forgot-otp-input" type="text" maxlength="4" required placeholder="4 xonali kod" class="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest border border-slate-300 rounded-xl" />' +
+                        '</div>'
+                      : '<div>' +
+                          '<label class="block text-xs font-bold text-slate-600 mb-1">Tasdiqlash uchun F.I.Sh ni kiriting *</label>' +
+                          '<input id="forgot-verify-name" type="text" required placeholder="' + recoveryState.userName + '" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+                        '</div>') +
+                    '<div>' +
+                      '<label class="block text-xs font-bold text-slate-600 mb-1">Yangi parol (kamida 4 ta belgi) *</label>' +
+                      '<input id="forgot-new-pass" type="password" required minlength="4" placeholder="Yangi parol kiriting" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl" />' +
+                    '</div>' +
+                    '<div id="forgot-step2-err" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>' +
+                    '<button type="submit" class="edu-btn w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow">' +
+                      '🔐 Yangi Parolni Saqlash va Kirish' +
+                    '</button>' +
+                  '</form>') +
+            '</div>';
+        }
+
+        var footerHtml =
+          (brand.phone || brand.address)
+            ? '<div class="pt-3 border-t border-slate-100 text-center text-[11px] text-slate-400">' +
+                (brand.address ? '📍 ' + brand.address : '') +
+                (brand.address && brand.phone ? ' • ' : '') +
+                (brand.phone ? '📞 ' + brand.phone : '') +
+              '</div>'
+            : '';
+
+        app.innerHTML =
+          '<div class="min-h-screen bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 flex items-center justify-center p-4">' +
+            '<div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-7 sm:p-8 space-y-5 animate-page-enter">' +
+              headerHtml +
+              bodyHtml +
+              footerHtml +
+            '</div>' +
+          '</div>';
+
+        // Tab tugmalari
+        document.querySelectorAll('.auth-tab-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeAuthView = btn.dataset.authTab;
+            recoveryState = { step: 1, userId: '', userName: '', userLogin: '', otpCode: '', viaTelegram: false };
+            renderLogin();
+          });
+        });
+
+        // Login sahifasi hodisalari
+        if (activeAuthView === 'login') {
+          var passInp = document.getElementById('login-password');
+          var togBtn = document.getElementById('toggle-pass-vis');
+          if (togBtn && passInp) {
+            togBtn.addEventListener('click', function () {
+              passInp.type = passInp.type === 'password' ? 'text' : 'password';
+            });
+          }
+
+          var goForgot = document.getElementById('go-forgot-btn');
+          if (goForgot) {
+            goForgot.addEventListener('click', function () {
+              activeAuthView = 'forgot';
+              recoveryState = { step: 1, userId: '', userName: '', userLogin: '', otpCode: '', viaTelegram: false };
+              renderLogin();
+            });
+          }
+
+          var goRegLink = document.getElementById('go-register-link');
+          if (goRegLink) {
+            goRegLink.addEventListener('click', function () {
+              activeAuthView = 'register';
+              renderLogin();
+            });
+          }
+
+          document.getElementById('secure-login-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var errBox = document.getElementById('login-error-box');
+            var loginVal = document.getElementById('login-identifier').value.trim();
+            var passVal = passInp.value.trim();
+            var authenticatedUser = null;
+
+            var syncCfg = typeof getSyncConfig === 'function' ? getSyncConfig() : { mode: 'local' };
+            if (syncCfg.mode === 'server' && syncCfg.serverUrl) {
+              try {
+                var res = await fetch(syncCfg.serverUrl.replace(/\/$/, '') + '/api/auth/login', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ login: loginVal, password: passVal })
+                });
+                if (res.ok) {
+                  var data = await res.json();
+                  if (data.ok && data.user) authenticatedUser = data.user;
+                }
+              } catch (netErr) {}
+            }
+
+            if (!authenticatedUser) {
+              var curDb = ensureHealthyDbUsers();
+              var matched = (curDb.users || []).find(function (u) {
+                return matchUserAccount(u, loginVal, passVal);
+              });
+              if (matched) {
+                authenticatedUser = Object.assign({}, matched);
+                delete authenticatedUser.password;
+              }
+            }
+
+            if (!authenticatedUser) {
+              errBox.textContent = "Login/telefon raqam yoki parol noto'g'ri!";
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            state.user = authenticatedUser;
+            localStorage.setItem(SESSION_USER_KEY, JSON.stringify(authenticatedUser));
+            var roleMenus = (typeof ROLE_MENUS !== 'undefined' && ROLE_MENUS[authenticatedUser.role]) || [];
+            state.activeTab = (roleMenus[0] && roleMenus[0].id) || 'dashboard';
+            showToast('Xush kelibsiz, ' + authenticatedUser.name + '!');
+            await loadState();
+          });
+        }
+
+        // Ro'yxatdan o'tish hodisalari
+        if (activeAuthView === 'register') {
+          document.getElementById('public-register-form').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            var errBox = document.getElementById('reg-error-box');
+            var role = (document.querySelector('input[name="regRole"]:checked') || {}).value || 'student';
+            var fullName = document.getElementById('reg-fullname').value.trim();
+            var phone = document.getElementById('reg-phone').value.trim();
+            var groupId = document.getElementById('reg-group').value;
+            var pass = document.getElementById('reg-pass').value.trim();
+            var passConfirm = document.getElementById('reg-pass-confirm').value.trim();
+
+            if (pass !== passConfirm) {
+              errBox.textContent = "Parol va tasdiqlash paroli bir-biriga mos kelmadi!";
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            var normPhone = normDigits9(phone);
+            if (normPhone.length < 7) {
+              errBox.textContent = "To'g'ri telefon raqamini kiriting!";
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            var curDb = ensureHealthyDbUsers();
+            var alreadyExists = (curDb.users || []).some(function (u) {
+              return normDigits9(u.phone) === normPhone || normDigits9(u.login) === normPhone;
+            });
+
+            if (alreadyExists) {
+              errBox.textContent = "Bu telefon raqam allaqachon ro'yxatdan o'tgan! Kirish yoki parolni tiklash bo'limidan foydalaning.";
+              errBox.classList.remove('hidden');
+              return;
+            }
+
+            var newUser = {
+              id: makeId('u'),
+              name: fullName,
+              role: role,
+              phone: phone,
+              login: phone,
+              password: pass,
+              groupId: role === 'student' ? groupId : '',
+              childIds: []
+            };
+
+            curDb.users.push(newUser);
+
+            if (Array.isArray(curDb.leads)) {
+              var grpObj = (curDb.groups || []).find(function (g) { return g.id === groupId; });
+              curDb.leads.unshift({
+                id: makeId('lead'),
+                name: fullName,
+                phone: phone,
+                course: grpObj ? grpObj.name : "Saytdan ro'yxatdan o'tdi",
+                source: 'Veb-sayt (Self-Register)',
+                status: 'Yangi',
+                notes: role === 'parent' ? "Ota-ona sifatida ro'yxatdan o'tdi" : "O'quvchi sifatida mustaqil ro'yxatdan o'tdi",
+                createdAt: todayISO()
+              });
+            }
+
+            if (Array.isArray(curDb.auditLogs)) {
+              curDb.auditLogs.unshift({
+                id: makeId('aud'),
+                category: 'register',
+                actor: fullName,
+                action: "Yangi foydalanuvchi ro'yxatdan o'tdi",
+                details: fullName + ' (' + role + ', ' + phone + ')',
+                time: todayISO() + ' ' + nowHHMM()
+              });
+            }
+
+            writeLocalDb(curDb);
+
+            var safeUser = Object.assign({}, newUser);
+            delete safeUser.password;
+            state.user = safeUser;
+            localStorage.setItem(SESSION_USER_KEY, JSON.stringify(safeUser));
+            var roleMenus = (typeof ROLE_MENUS !== 'undefined' && ROLE_MENUS[safeUser.role]) || [];
+            state.activeTab = (roleMenus[0] && roleMenus[0].id) || 'student_home';
+            showToast("🎉 Tabriklaymiz, " + fullName + "! Muvaffaqiyatli ro'yxatdan o'tdingiz.");
+            await loadState();
+          });
+        }
+
+        // Parolni tiklash hodisalari
+        if (activeAuthView === 'forgot') {
+          document.getElementById('back-to-login-btn').addEventListener('click', function () {
+            activeAuthView = 'login';
+            recoveryState = { step: 1, userId: '', userName: '', userLogin: '', otpCode: '', viaTelegram: false };
+            renderLogin();
+          });
+
+          if (recoveryState.step === 1) {
+            document.getElementById('forgot-step1-form').addEventListener('submit', async function (e) {
+              e.preventDefault();
+              var errBox = document.getElementById('forgot-err-box');
+              var qRaw = document.getElementById('forgot-query').value.trim().toLowerCase();
+              var qNorm = normDigits9(qRaw);
+              var curDb = ensureHealthyDbUsers();
+
+              var found = (curDb.users || []).find(function (u) {
+                var uName = String(u.name || '').trim().toLowerCase();
+                var uPhone = normDigits9(u.phone);
+                var uLogin = normDigits9(u.login);
+                return (
+                  (qNorm && (uPhone === qNorm || uLogin === qNorm)) ||
+                  uName === qRaw ||
+                  (qRaw.length >= 4 && uName.indexOf(qRaw) !== -1)
+                );
+              });
+
+              if (!found) {
+                errBox.textContent = "Bunday telefon raqam yoki ism bilan hisob topilmadi." +
+                  (brand.phone ? " Yordam uchun markaz raqami: " + brand.phone : "");
+                errBox.classList.remove('hidden');
+                return;
+              }
+
+              var otp = String(Math.floor(1000 + Math.random() * 9000));
+              var sentViaTg = false;
+              var tgCfg = typeof getTelegramConfigSafe === 'function' ? getTelegramConfigSafe(curDb) : { botToken: '' };
+
+              if (tgCfg.botToken && found.telegramChatId && typeof sendRealTelegramNotification === 'function') {
+                var tgRes = await sendRealTelegramNotification({
+                  chatId: found.telegramChatId,
+                  recipientName: found.name,
+                  type: 'Parolni tiklash kodi',
+                  text: '🔐 <b>' + brand.centerName + ' — Parolni Tiklash</b>\n\nTasdiqlash kodingiz: <code>' + otp + '</code>\nLogin: <code>' + (found.login || found.phone) + '</code>'
+                });
+                sentViaTg = Boolean(tgRes && tgRes.ok);
+              }
+
+              recoveryState = {
+                step: 2,
+                userId: found.id,
+                userName: found.name,
+                userLogin: found.login || found.phone || 'admin',
+                otpCode: otp,
+                viaTelegram: sentViaTg
+              };
+              if (sentViaTg) {
+                showToast('📲 4 xonali tasdiqlash kodi Telegramingizga yuborildi!');
+              }
+              renderLogin();
+            });
+          } else {
+            document.getElementById('forgot-step2-form').addEventListener('submit', async function (e) {
+              e.preventDefault();
+              var errBox = document.getElementById('forgot-step2-err');
+              var newPass = document.getElementById('forgot-new-pass').value.trim();
+
+              if (recoveryState.viaTelegram) {
+                var enteredOtp = document.getElementById('forgot-otp-input').value.trim();
+                if (enteredOtp !== recoveryState.otpCode) {
+                  errBox.textContent = "Telegramga yuborilgan tasdiqlash kodi noto'g'ri!";
+                  errBox.classList.remove('hidden');
+                  return;
+                }
+              } else {
+                var verifyName = document.getElementById('forgot-verify-name').value.trim().toLowerCase();
+                var expectedName = recoveryState.userName.trim().toLowerCase();
+                if (!verifyName || expectedName.indexOf(verifyName) === -1 && verifyName.indexOf(expectedName) === -1) {
+                  errBox.textContent = "Ism-familiya mos kelmadi! Ro'yxatdan o'tgan to'liq ismingizni kiriting.";
+                  errBox.classList.remove('hidden');
+                  return;
+                }
+              }
+
+              var curDb = ensureHealthyDbUsers();
+              var target = (curDb.users || []).find(function (u) { return u.id === recoveryState.userId; });
+              if (!target) return;
+
+              target.password = newPass;
+              if (Array.isArray(curDb.auditLogs)) {
+                curDb.auditLogs.unshift({
+                  id: makeId('aud'),
+                  category: 'security',
+                  actor: target.name,
+                  action: 'Parol tiklandi (Forgot Password)',
+                  details: target.name + ' o\'z parolini tikladi',
+                  time: todayISO() + ' ' + nowHHMM()
+                });
+              }
+              writeLocalDb(curDb);
+
+              var safeUser = Object.assign({}, target);
+              delete safeUser.password;
+              state.user = safeUser;
+              localStorage.setItem(SESSION_USER_KEY, JSON.stringify(safeUser));
+              var roleMenus = (typeof ROLE_MENUS !== 'undefined' && ROLE_MENUS[safeUser.role]) || [];
+              state.activeTab = (roleMenus[0] && roleMenus[0].id) || 'dashboard';
+              activeAuthView = 'login';
+              recoveryState = { step: 1, userId: '', userName: '', userLogin: '', otpCode: '', viaTelegram: false };
+              showToast('✅ Parol muvaffaqiyatli yangilandi!');
+              await loadState();
+            });
+          }
+        }
+      };
+    })();
+
+    applyWhiteLabelBrandingEverywhere();
     bootstrapApp();
   
     // ==================== HAQIQIY TELEGRAM BOT API INTEGRATSIYASI ====================
