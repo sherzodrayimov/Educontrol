@@ -1,4 +1,5 @@
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -133,6 +134,52 @@ const server = http.createServer(async (req, res) => {
   }
 
   const reqUrl = (req.url || '/').split('?')[0];
+
+  // Telegram Bot API Proxy (CORS va tarmoq barqarorligi uchun)
+  if (reqUrl === '/api/telegram/proxy' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const token = String(body.token || '').trim();
+      const tgMethod = String(body.method || '').trim();
+      const payloadStr = JSON.stringify(body.payload || {});
+
+      if (!token || !/^[a-zA-Z0-9_]+$/.test(tgMethod)) {
+        res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, description: "Noto'g'ri token yoki metod" }));
+        return;
+      }
+
+      const tgReq = https.request(
+        {
+          hostname: 'api.telegram.org',
+          path: '/bot' + token + '/' + tgMethod,
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(payloadStr)
+          }
+        },
+        (tgRes) => {
+          let data = '';
+          tgRes.on('data', (chunk) => (data += chunk));
+          tgRes.on('end', () => {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(data);
+          });
+        }
+      );
+      tgReq.on('error', (err) => {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, description: err.message }));
+      });
+      tgReq.write(payloadStr);
+      tgReq.end();
+    } catch (err) {
+      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, description: err.message }));
+    }
+    return;
+  }
 
   // 1. Server-side Login tekshiruvi
   if (reqUrl === '/api/auth/login' && req.method === 'POST') {
