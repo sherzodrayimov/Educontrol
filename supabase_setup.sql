@@ -1,0 +1,7 @@
+create table if not exists public.educontrol_state (
+  id text primary key,
+  payload jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+alter table public.educontrol_state enable row level security;
+create policy "Allow all" on public.educontrol_state for all using (true) with check (true);

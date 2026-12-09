@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: educontrol-crm
+    runtime: node
+    plan: free
+    startCommand: node server.js
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
