@@ -3,3 +3,11 @@ node_modules/
 .env
 educontrol_database.json
 backups/
+data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.env
+.env*
+artifacts/

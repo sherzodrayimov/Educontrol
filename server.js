@@ -144,8 +144,9 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  let fp = path.join(__dirname, reqUrl === '/' ? 'index.html' : reqUrl);
-  if (!fp.startsWith(__dirname) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = path.join(__dirname, 'index.html');
+  const legacyIndex = path.join(__dirname, '.legacy', 'index.html');
+  let fp = reqUrl === '/' ? legacyIndex : path.join(__dirname, reqUrl);
+  if (!fp.startsWith(__dirname) || !fs.existsSync(fp) || fs.statSync(fp).isDirectory()) fp = legacyIndex;
   res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
   fs.createReadStream(fp).pipe(res);
 });
