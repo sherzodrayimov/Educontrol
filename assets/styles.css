@@ -1,0 +1,272 @@
+:root {
+      --mx: 50%;
+      --my: 30%;
+    }
+
+    .login-geometric-bg {
+      position: relative;
+      overflow-x: hidden;
+      background-color: #090e1a;
+      background-image:
+        radial-gradient(650px circle at var(--mx) var(--my), rgba(99, 102, 241, 0.22), transparent 60%),
+        radial-gradient(at 15% 20%, rgba(79, 70, 229, 0.32) 0px, transparent 50%),
+        radial-gradient(at 85% 80%, rgba(14, 165, 233, 0.24) 0px, transparent 50%),
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    }
+
+    .app-grid-bg {
+      background-color: #f8fafc;
+      background-image:
+        linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    @keyframes floatAmbient {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(18px, -22px, 0) scale(1.06); }
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes qSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes backdropFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes modalSpring {
+      from {
+        opacity: 0;
+        transform: scale(0.95) translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-7px); }
+      40%, 80% { transform: translateX(7px); }
+    }
+
+    @keyframes inputPulse {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.45); }
+      100% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0); }
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(24px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+
+    @keyframes toastBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+
+    .animate-float-slow {
+      animation: floatAmbient 9s ease-in-out infinite;
+    }
+
+    .animate-float-delayed {
+      animation: floatAmbient 11s ease-in-out 2.5s infinite reverse;
+    }
+
+    .animate-page-enter {
+      animation: fadeSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .animate-q-switch {
+      animation: qSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .animate-shake {
+      animation: shakeError 0.38s ease-in-out;
+    }
+
+    .animate-input-pulse {
+      animation: inputPulse 0.55s ease-out;
+    }
+
+    .edu-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .edu-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 24px -10px rgba(15, 23, 42, 0.12);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+
+    .edu-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .edu-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      overflow-y: auto;
+      animation: backdropFade 0.2s ease-out both;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 44rem;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 1.25rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.32);
+      border: 1px solid #e2e8f0;
+      animation: modalSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .modal-panel-wide {
+      max-width: 64rem;
+    }
+
+    .toast-enter {
+      animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .toast-progress-bar {
+      transform-origin: left;
+      animation: toastBar 3.6s linear forwards;
+    }
+
+    .flashcard-scene {
+      perspective: 1100px;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 270px;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .flashcard-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-receipt,
+      #printable-receipt *,
+      #printable-certificate,
+      #printable-certificate * {
+        visibility: visible;
+      }
+      #printable-receipt {
+        position: fixed;
+        left: 50%;
+        top: 20px;
+        transform: translateX(-50%);
+        width: 360px;
+        border: 2px solid #0f172a;
+      }
+      #printable-certificate {
+        position: fixed;
+        left: 50%;
+        top: 24px;
+        transform: translateX(-50%);
+        width: 680px;
+        background: #ffffff;
+      }
+    }
+
+.auth-shell {
+  background: radial-gradient(ellipse at top right, #292b67, #10172b 65%);
+}
+
+.edu-field {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  min-height: 2.75rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: white;
+  color: #0f172a;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+button:disabled { opacity: 0.65; cursor: wait; }
+
+@media (max-width: 640px) {
+  .responsive-table { min-width: 0 !important; }
+  .responsive-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .responsive-table tbody, .responsive-table tr { display: block; }
+  .responsive-table tr { padding: 0.5rem 0.9rem; }
+  .responsive-table td { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; padding: 0.35rem 0; white-space: normal; overflow-wrap: anywhere; }
+  .responsive-table td[data-label]::before { content: attr(data-label); color: #475569; font-size: 0.75rem; font-weight: 600; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
