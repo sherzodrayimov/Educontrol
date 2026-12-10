@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "build": "node scripts/fonts.cjs && tailwindcss -i scripts/tailwind.css -o assets/tailwind.css --minify && esbuild scripts/vendor-entry.mjs --bundle --minify --legal-comments=eof --outfile=assets/vendor.js",
+    "build": "node scripts/fonts.cjs && tailwindcss -i scripts/tailwind.css -o assets/tailwind.css --minify && esbuild scripts/vendor-entry.mjs --bundle --minify --legal-comments=eof --outfile=assets/vendor.js && node scripts/version-assets.cjs",
     "test:server": "node checks/server.cjs",
     "demo": "node scripts/demo.cjs",
     "start:sqlite": "node server.cjs"
