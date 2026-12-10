@@ -5,7 +5,7 @@
 })(function () {
   'use strict';
 
-  const arrayFields = ['users', 'groups', 'leads', 'payments', 'attendanceRecords', 'expenses', 'timetable', 'tests', 'homeworks', 'customFlashcards', 'telegramLogs', 'freezes', 'auditLogs'];
+  const arrayFields = ['users', 'groups', 'leads', 'payments', 'attendanceRecords', 'expenses', 'timetable', 'tests', 'homeworks', 'customFlashcards', 'telegramLogs', 'freezes', 'auditLogs', 'authRequests'];
   const dateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit' });
   const timeFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -97,6 +97,80 @@
     return record;
   }
 
+  function registrationDetails(body) {
+    const key = phoneKey(required(body.phone, 'Telefon', 24));
+    if (!key) fail('Telefon raqamini +998 XX XXX XX XX ko‘rinishida kiriting');
+    return {
+      name: required(body.fullName, 'Ism va familiya'),
+      phone: '+998' + key,
+      role: choose(body.role, ['student', 'parent'], 'Rol')
+    };
+  }
+
+  function loginAccount(db, identifier) {
+    const login = String(identifier || '').trim().toLowerCase();
+    if (!login) return null;
+    const phone = phoneKey(login);
+    return db.users.find((user) => !user.archived &&
+      (String(user.username || '').toLowerCase() === login || Boolean(phone && phoneKey(user.phone) === phone))) || null;
+  }
+
+  function addAuthRequest(db, kind, body) {
+    let details;
+    if (kind === 'registration') {
+      details = registrationDetails(body);
+    } else {
+      const key = phoneKey(required(body.phone, 'Telefon', 24));
+      if (!key) fail('Ro‘yxatdan o‘tgan telefon raqamini kiriting');
+      const account = db.users.find((user) => !user.archived && phoneKey(user.phone) === key);
+      if (!account?.passwordHash || account.role === 'admin') return;
+      details = { userId: account.id, name: account.name, phone: '+998' + key, role: account.role };
+    }
+    const cutoff = Date.now() - 30 * 86400000;
+    const pending = db.authRequests.filter((item) => Date.parse(item.requestedAt) >= cutoff);
+    if (!pending.some((item) => item.kind === kind && item.phone === details.phone) && pending.length < 500) {
+      pending.unshift({ id: makeId('auth'), kind, ...details, requestedAt: new Date().toISOString(), requestedDate: todayISO() });
+    }
+    db.authRequests = pending;
+  }
+
+  function resolveAuthRequest(db, id, body) {
+    const index = db.authRequests.findIndex((entry) => entry.id === id && Date.parse(entry.requestedAt) >= Date.now() - 30 * 86400000);
+    if (index === -1) fail('So‘rov topilmadi yoki muddati tugagan', 404);
+    const entry = db.authRequests[index];
+    const action = choose(body.action, ['approve', 'dismiss'], 'Amal');
+    if (action === 'dismiss') {
+      db.authRequests.splice(index, 1);
+      return { entry };
+    }
+    let account = entry.userId
+      ? db.users.find((user) => user.id === entry.userId && !user.archived)
+      : db.users.find((user) => !user.archived && phoneKey(user.phone) === phoneKey(entry.phone));
+    if (entry.kind === 'recovery') {
+      if (!account?.passwordHash || account.role === 'admin' || phoneKey(account.phone) !== phoneKey(entry.phone)) {
+        fail('Hisobni qayta tekshiring', 409);
+      }
+    } else {
+      if (account && (account.passwordHash || account.role !== entry.role)) {
+        fail('Bu raqam bilan faol hisob bor. Hisobni tiklash bo‘limidan foydalaning.', 409);
+      }
+      if (db.users.some((user) => user.archived && phoneKey(user.phone) === phoneKey(entry.phone))) {
+        fail('Bu telefon arxivdagi hisobga tegishli', 409);
+      }
+      const group = body.groupId ? groupFor(db, body.groupId) : null;
+      const child = body.childId ? db.users.find((user) => user.id === body.childId && user.role === 'student' && !user.archived) : null;
+      if (entry.role === 'parent' && !child && !account?.childIds?.length) fail('Avval ota-onaning farzandini tanlang');
+      if (!account) {
+        account = { id: makeId('u'), name: entry.name, phone: entry.phone, role: entry.role };
+        db.users.push(account);
+      }
+      if (account.role === 'student' && group) account.groupId = group.id;
+      if (account.role === 'parent' && child) account.childIds = [...new Set([...(account.childIds || []), child.id])];
+    }
+    db.authRequests.splice(index, 1);
+    return { entry, account };
+  }
+
   function emptyDb() {
     return { ...Object.fromEntries(arrayFields.map((field) => [field, []])), flashcardProgress: {}, branding: {}, telegramConfig: {} };
   }
@@ -171,6 +245,7 @@
     if (actor.role === 'admin') {
       result.groups = db.groups;
       for (const field of ['leads', 'expenses', 'telegramConfig', 'telegramLogs', 'auditLogs']) result[field] = db[field];
+      result.authRequests = db.authRequests.filter((item) => Date.parse(item.requestedAt) >= Date.now() - 30 * 86400000);
     }
     if (teacher) {
       result.payroll = payrollFor(db, actor, todayISO().slice(0, 7));
@@ -1303,6 +1378,7 @@
   return {
     createSeedDatabase, normalizeDb, emptyDb, mutate, scopeState, allowedGroupIds, verifyDocument,
     accountingMonth, todayISO, futureDateISO, nowHHMM, makeId, getFinance, payrollFor, monthlyTotals,
-    parseBulkCsvRows, csvCell, fail, required, safeLink, phoneKey, safeUser, timeOverlap
+    parseBulkCsvRows, csvCell, fail, required, safeLink, phoneKey, safeUser, timeOverlap,
+    registrationDetails, loginAccount, addAuthRequest, resolveAuthRequest
   };
 });

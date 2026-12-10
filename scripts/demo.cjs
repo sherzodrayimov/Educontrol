@@ -8,7 +8,7 @@ const port = Number(process.env.PORT || 4173);
 const prefix = '/Educontrol';
 const files = new Set([
   'index.html', 'assets/app.js', 'assets/client.js', 'assets/core.js', 'assets/runtime-config.js',
-  'assets/vendor.js', 'assets/workspace.js', 'assets/styles.css', 'assets/tailwind.css',
+  'assets/vendor.js', 'assets/workspace.js', 'assets/auth.js', 'assets/styles.css', 'assets/tailwind.css',
   ...['inter-latin', 'inter-latin-ext', 'manrope-latin', 'manrope-latin-ext'].map((file) => 'assets/fonts/' + file + '.woff2')
 ]);
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };

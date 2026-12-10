@@ -125,19 +125,101 @@ function demoSession(db) {
 }
 
 function safeDemoAccount(db, role) {
-  const account = db.users.find((user) => user.role === role && !user.archived);
+  const account = db.users.find((user) => user.role === role && !user.archived && !user.demoRegistration);
   if (!account || !Object.hasOwn(demoRoles, role)) throw new Error('Demo roli topilmadi');
   sessionStorage.setItem(DEMO_SESSION_KEY, account.id);
   return { user: safeUser(account) };
+}
+
+const DEMO_RECOVERY_KEY = 'educontrol_demo_recovery_v1';
+const textEncoder = new TextEncoder();
+
+function bytesHex(bytes) {
+  return Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
+}
+
+async function demoPasswordHash(password, salt) {
+  if (typeof password !== 'string' || password.length < 12 || password.length > 128) {
+    EduCore.fail('Parol 12–128 belgidan iborat bo‘lishi kerak');
+  }
+  const key = await crypto.subtle.importKey('raw', textEncoder.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({
+    name: 'PBKDF2', hash: 'SHA-256', salt: textEncoder.encode(salt), iterations: 200000
+  }, key, 256);
+  return salt + ':' + bytesHex(new Uint8Array(bits));
+}
+
+async function codeHash(code) {
+  return bytesHex(new Uint8Array(await crypto.subtle.digest('SHA-256', textEncoder.encode(code))));
+}
+
+async function authorizeDemoCredentials(db, url, body) {
+  if (url === '/api/auth/login') {
+    const account = EduCore.loginAccount(db, body.login);
+    if (!account?.demoRegistration || !account.passwordHash || typeof body.password !== 'string' ||
+        body.password.length < 12 || body.password.length > 128 ||
+        await demoPasswordHash(body.password, account.passwordHash.split(':')[0]) !== account.passwordHash) {
+      EduCore.fail('Login yoki parol noto‘g‘ri', 401);
+    }
+    sessionStorage.setItem(DEMO_SESSION_KEY, account.id);
+    return { user: safeUser(account) };
+  }
+  if (url === '/api/auth/register') {
+    const details = EduCore.registrationDetails(body);
+    const passwordHash = await demoPasswordHash(body.password, makeId('salt'));
+    const latest = readLocalDb();
+    if (latest.users.some((user) => phoneKey(user.phone) === phoneKey(details.phone))) {
+      EduCore.fail('Bu telefon raqami demoda allaqachon ishlatilgan', 409);
+    }
+    const account = { ...details, id: makeId('u'), passwordHash, demoRegistration: true };
+    latest.users.push(account);
+    writeLocalDb(latest);
+    sessionStorage.setItem(DEMO_SESSION_KEY, account.id);
+    return { user: safeUser(account) };
+  }
+  if (url === '/api/auth/recovery/request') {
+    const key = phoneKey(body.phone);
+    if (!key) EduCore.fail('Telefon raqamini +998 XX XXX XX XX ko‘rinishida kiriting');
+    const account = db.users.find((user) => user.demoRegistration && !user.archived && phoneKey(user.phone) === key);
+    if (!account) EduCore.fail('Bu raqam bilan brauzerda yaratilgan sinov hisobi topilmadi', 404);
+    const code = makeId('demo').slice(5, 29);
+    sessionStorage.setItem(DEMO_RECOVERY_KEY, JSON.stringify({
+      userId: account.id, hash: await codeHash(code), expires: Date.now() + 10 * 60000
+    }));
+    return { code };
+  }
+  if (url === '/api/auth/invite') {
+    const raw = sessionStorage.getItem(DEMO_RECOVERY_KEY);
+    const grant = raw ? JSON.parse(raw) : null;
+    const code = String(body.code || '').trim();
+    if (!grant || grant.expires <= Date.now() || !/^[0-9a-f]{24}$/.test(code) || await codeHash(code) !== grant.hash) {
+      EduCore.fail('Kod noto‘g‘ri yoki muddati tugagan', 401);
+    }
+    const passwordHash = await demoPasswordHash(body.password, makeId('salt'));
+    if (sessionStorage.getItem(DEMO_RECOVERY_KEY) !== raw || grant.expires <= Date.now()) {
+      EduCore.fail('Kod ishlatilgan yoki muddati tugagan', 401);
+    }
+    const latest = readLocalDb();
+    const account = latest.users.find((user) => user.id === grant.userId && user.demoRegistration && !user.archived);
+    if (!account) EduCore.fail('Sinov hisobi topilmadi', 404);
+    account.passwordHash = passwordHash;
+    writeLocalDb(latest);
+    sessionStorage.removeItem(DEMO_RECOVERY_KEY);
+    sessionStorage.setItem(DEMO_SESSION_KEY, account.id);
+    return { user: safeUser(account) };
+  }
+  EduCore.fail('Amal topilmadi', 404);
 }
 
 function demoRequest(url, method, body) {
   const db = readLocalDb();
   if (url === '/api/logout' && method === 'POST') {
     sessionStorage.removeItem(DEMO_SESSION_KEY);
+    sessionStorage.removeItem(DEMO_RECOVERY_KEY);
     return { ok: true };
   }
   if (url === '/api/auth/demo' && method === 'POST') return safeDemoAccount(db, body.role);
+  if (url.startsWith('/api/auth/') && method === 'POST') return authorizeDemoCredentials(db, url, body);
   if (url.startsWith('/api/verify/') && method === 'GET') return { document: verifyDocument(db, decodeURIComponent(url.slice(12))) };
   if (url === '/api/public' && method === 'GET') return { branding: db.branding };
   const actor = demoSession(db);
@@ -145,6 +227,7 @@ function demoRequest(url, method, body) {
   if (url === '/api/state') return scopeState(db, actor);
   if (url === '/api/reset' && method === 'POST' && actor.role === 'admin') {
     localStorage.removeItem(DEMO_DB_KEY);
+    sessionStorage.removeItem(DEMO_RECOVERY_KEY);
     safeDemoAccount(readLocalDb(), 'admin');
     return { ok: true };
   }
@@ -195,117 +278,6 @@ function menuFor(user) {
 }
 
 let publicBranding = {};
-let authView = 'login';
-
-function renderLogin() {
-  const root = document.getElementById('app');
-  const brand = getCenterBranding();
-  const roleDetails = {
-    admin: ['overview', 'Markaz, guruhlar va moliya'],
-    teacher: ['book', 'Darslar, davomat va vazifalar'],
-    student: ['student', 'Mock-Lab va dars jadvali'],
-    parent: ['people', 'Farzandingizning davomati va to‘lovlari'],
-    cashier: ['receipt', 'To‘lovlar va kvitansiyalar']
-  };
-  root.className = 'auth-shell';
-  root.eduHTML = `
-    <main class="auth-layout">
-      <div class="auth-story">
-        <div class="auth-brand">${brandMark(brand)}<span>${escapeHTML(brand.centerName)}</span></div>
-        <div><h1>O‘quv markazingiz <em>bir joyda.</em></h1><p>${escapeHTML(brand.tagline)}</p></div>
-        <div class="auth-features" aria-label="Asosiy bo‘limlar">
-          <span>${icon('attendance')}Davomat</span><span>${icon('wallet')}Kassa</span><span>${icon('exam')}Mock-Lab</span>
-        </div>
-      </div>
-      <div class="auth-side">
-        <section class="auth-card">
-        ${DEMO ? `
-          <h2>Demoni sinab ko‘ring</h2><p>Rolni tanlang. Demo sun’iy ma’lumotlar bilan ishlaydi.</p>
-          <div class="demo-roles">${Object.entries(demoRoles).map(([role, label]) => {
-            const [glyph, detail] = roleDetails[role];
-            return `<button type="button" data-demo-role="${role}" class="demo-role">
-              <span class="icon-tile">${icon(glyph)}</span><span><strong>${label}</strong><small>${detail}</small></span>${icon('forward')}
-            </button>`;
-          }).join('')}</div>
-        ` : `
-          <h2>${authView === 'invite' ? 'Taklifni faollashtirish' : authView === 'lead' ? 'Kursga qiziqish bildiring' : 'Hisobingizga kiring'}</h2>
-          <div class="auth-tabs" aria-label="Kirish usuli">
-            <button type="button" data-auth-view="login" aria-pressed="${authView === 'login'}">Kirish</button>
-            <button type="button" data-auth-view="invite" aria-pressed="${authView === 'invite'}">Taklif kodi</button>
-            <button type="button" data-auth-view="lead" aria-pressed="${authView === 'lead'}">Murojaat</button>
-          </div>
-          <form id="auth-form" class="auth-form stack-form">
-            ${authView === 'login' ? `
-              <label>Telefon yoki login<input name="login" autocomplete="username" required maxlength="160" class="edu-field"></label>
-            ` : authView === 'invite' ? `
-              <label>Bir martalik taklif kodi<input name="code" autocomplete="one-time-code" required maxlength="100" class="edu-field"></label>
-            ` : `
-              <label>Ism va familiya<input name="fullName" autocomplete="name" required maxlength="160" class="edu-field"></label>
-              <label>Telefon<input name="phone" type="tel" autocomplete="tel" required maxlength="24" class="edu-field"></label>
-              <label>Qiziqtirgan kurs<input name="course" required maxlength="160" class="edu-field"></label>
-            `}
-            ${authView !== 'lead' ? `<div><label for="login-secret" class="block text-sm font-semibold">${authView === 'invite' ? 'Yangi parol' : 'Parol'}</label>
-              <div class="password-field"><input id="login-secret" name="password" type="password" autocomplete="${authView === 'invite' ? 'new-password' : 'current-password'}"
-                ${authView === 'invite' ? 'minlength="12"' : ''} required maxlength="128" class="edu-field">
-                <button type="button" id="toggle-login-secret" class="icon-button" aria-label="Parolni ko‘rsatish" aria-controls="login-secret" aria-pressed="false">${icon('eye')}</button></div>
-              ${authView === 'login' ? '<small>Parol esdan chiqdimi? Markaz administratoridan yangi taklif kodi oling.</small>' : '<small>Kamida 12 ta belgi kiriting.</small>'}
-            </div>` : ''}
-            <button type="submit" class="button-primary">${authView === 'login' ? 'Tizimga kirish' : authView === 'invite' ? 'Parolni saqlash va kirish' : 'Murojaat yuborish'} ${icon('arrow')}</button>
-          </form>
-        `}
-        <p id="auth-status" role="status" class="auth-status"></p>
-        ${brand.phone ? `<a class="auth-contact" href="tel:${escapeHTML(brand.phone.replace(/[^+\d]/g, ''))}">Markaz bilan bog‘lanish · ${escapeHTML(brand.phone)}</a>` : ''}
-        </section>
-      </div>
-    </main>`;
-
-  const status = root.querySelector('#auth-status');
-  const setStatus = (message, isError) => {
-    status.textContent = message;
-    status.classList.toggle('is-error', isError);
-  };
-  for (const button of root.querySelectorAll('[data-demo-role]')) {
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try { await signIn('/api/auth/demo', { role: button.dataset.demoRole }); }
-      catch (error) { setStatus(error.message, true); }
-      finally { button.disabled = false; }
-    });
-  }
-  for (const button of root.querySelectorAll('[data-auth-view]')) button.addEventListener('click', () => {
-    authView = button.dataset.authView;
-    renderLogin();
-    root.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
-  });
-  root.querySelector('#toggle-login-secret')?.addEventListener('click', (event) => {
-    const field = root.querySelector('#login-secret');
-    const visible = field.type === 'password';
-    field.type = visible ? 'text' : 'password';
-    event.currentTarget.setAttribute('aria-pressed', String(visible));
-    event.currentTarget.setAttribute('aria-label', visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish');
-  });
-  root.querySelector('#auth-form')?.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
-    try {
-      const body = Object.fromEntries(new FormData(form));
-      if (authView === 'lead') {
-        await api('/api/public/leads', { method: 'POST', body: JSON.stringify({ ...body, name: body.fullName }) });
-        form.reset();
-        setStatus('Murojaatingiz qabul qilindi.', false);
-      } else {
-        await signIn(authView === 'invite' ? '/api/auth/invite' : '/api/auth/login', body);
-      }
-    } catch (error) {
-      setStatus(error.message, true);
-    } finally {
-      button.disabled = false;
-    }
-  });
-}
-
 async function signIn(url, body) {
   const { user } = await api(url, { method: 'POST', body: JSON.stringify(body) });
   state.user = user;
@@ -313,6 +285,7 @@ async function signIn(url, body) {
   state.mobileMenuOpen = false;
   await loadState();
   document.getElementById('main-content')?.focus({ preventScroll: true });
+  return user;
 }
 
 async function logout() {
@@ -323,6 +296,7 @@ async function logout() {
     state.activeTab = '';
     state.mobileMenuOpen = false;
     closeModal();
+    resetAuthView();
     render();
   } catch (error) { showToast(error.message, true); }
 }
@@ -396,9 +370,11 @@ function renderSystem(container) {
           <p class="text-sm mt-4">Zaxira nusxasi server terminalidan olinadi.</p>`}
       </section>
     </div>
+    ${DEMO ? '' : authRequestsPanel(students, state.data.groups.filter((group) => !group.archived))}
     <section class="mt-5 bg-white border border-slate-200 rounded-2xl p-5"><h3 class="font-bold mb-3">So‘nggi amallar</h3>
       <ul class="space-y-2 text-sm">${state.data.auditLogs.slice(0, 20).map((entry) => `<li>${escapeHTML(entry.time)} · ${escapeHTML(entry.actor)} · ${escapeHTML(entry.action)}</li>`).join('') || '<li>Amallar hali yozilmagan.</li>'}</ul>
     </section>`;
+  bindAuthRequests(container);
   const add = container.querySelector('#add-account');
   const rolePicker = add.querySelector('select[name="accountRole"]');
   rolePicker.addEventListener('change', () => { container.querySelector('#parent-child-label').classList.toggle('hidden', rolePicker.value !== 'parent'); });

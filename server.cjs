@@ -21,7 +21,7 @@ const ttl = 12 * 60 * 60 * 1000;
 const staticPaths = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
-  ...['app.js', 'client.js', 'core.js', 'vendor.js', 'workspace.js'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/javascript; charset=utf-8']]),
+  ...['app.js', 'client.js', 'core.js', 'vendor.js', 'workspace.js', 'auth.js'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/javascript; charset=utf-8']]),
   ...['inter-latin', 'inter-latin-ext', 'manrope-latin', 'manrope-latin-ext']
     .map((file) => ['/assets/fonts/' + file + '.woff2', ['assets/fonts/' + file + '.woff2', 'font/woff2']]),
   ...['styles.css', 'tailwind.css'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/css; charset=utf-8']])
@@ -110,6 +110,14 @@ function actorFor(store, db, hash) {
   if (!hash) return null;
   const session = store.prepare('SELECT user_id FROM sessions WHERE hash = ? AND expires > ?').get(hash, Date.now());
   return session ? db.users.find((user) => user.id === session.user_id && !user.archived) : null;
+}
+
+function issueInvite(store, userId, minutes) {
+  const code = randomBytes(18).toString('base64url');
+  store.prepare(`INSERT INTO invites (hash, user_id, expires) VALUES (?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET hash=excluded.hash, expires=excluded.expires`)
+    .run(digest(code), userId, Date.now() + minutes * 60000);
+  return code;
 }
 
 function setSession(store, response, user) {
@@ -314,11 +322,19 @@ async function apiRoute(store, request, response, path) {
     });
     return reply(response, 201, { ok: true });
   }
+  if (method === 'POST' && ['/api/auth/register', '/api/auth/recovery/request'].includes(path)) {
+    const registration = path === '/api/auth/register';
+    rateLimit(request, registration ? 'register' : 'recovery', 10, 3600000);
+    transaction(store, () => {
+      const latest = readDb(store);
+      core.addAuthRequest(latest, registration ? 'registration' : 'recovery', body);
+      saveDb(store, latest);
+    });
+    return reply(response, 202, { ok: true });
+  }
   if (method === 'POST' && path === '/api/auth/login') {
     rateLimit(request, 'login', 15, 15 * 60000);
-    const login = String(body.login || '').trim().toLowerCase();
-    const phone = core.phoneKey(login);
-    const user = db.users.find((item) => !item.archived && (item.username && item.username.toLowerCase() === login || phone && core.phoneKey(item.phone) === phone));
+    const user = core.loginAccount(db, body.login);
     if (!correctPassword(body.password, user?.passwordHash) || !user?.passwordHash) core.fail('Login yoki parol noto‘g‘ri', 401);
     if (hash) store.prepare('DELETE FROM sessions WHERE hash = ?').run(hash);
     setSession(store, response, user);
@@ -327,6 +343,7 @@ async function apiRoute(store, request, response, path) {
   if (method === 'POST' && path === '/api/auth/invite') {
     rateLimit(request, 'invite', 12, 15 * 60000);
     const code = String(body.code || '').trim();
+    if (!/^[a-zA-Z0-9_-]{24}$/.test(code)) core.fail('Taklif kodi noto‘g‘ri yoki muddati tugagan', 401);
     const user = transaction(store, () => {
       const active = store.prepare('SELECT user_id FROM invites WHERE hash = ? AND expires > ?').get(digest(code), Date.now());
       const data = readDb(store);
@@ -335,7 +352,9 @@ async function apiRoute(store, request, response, path) {
       account.passwordHash = passwordHash(body.password);
       store.prepare('DELETE FROM invites WHERE user_id = ?').run(account.id);
       store.prepare('DELETE FROM sessions WHERE user_id = ?').run(account.id);
-      audit(data, account, 'Taklif kodi ishlatildi');
+      data.authRequests = data.authRequests.filter((entry) =>
+        entry.userId !== account.id && !(entry.kind === 'registration' && core.phoneKey(entry.phone) === core.phoneKey(account.phone)));
+      audit(data, account, 'Bir martalik kod ishlatildi');
       saveDb(store, data);
       return account;
     });
@@ -355,10 +374,20 @@ async function apiRoute(store, request, response, path) {
     requireAdmin(actor);
     const user = db.users.find((item) => item.id === body.userId && !item.archived && item.role !== 'admin');
     if (!user) core.fail('Hisob topilmadi', 404);
-    const code = randomBytes(18).toString('base64url');
-    store.prepare(`INSERT INTO invites (hash, user_id, expires) VALUES (?, ?, ?)
-      ON CONFLICT(user_id) DO UPDATE SET hash=excluded.hash, expires=excluded.expires`).run(digest(code), user.id, Date.now() + 86400000);
-    return reply(response, 200, { code });
+    return reply(response, 200, { code: issueInvite(store, user.id, 24 * 60) });
+  }
+  if (method === 'POST' && path === '/api/accounts/requests/resolve') {
+    requireAdmin(actor);
+    const result = transaction(store, () => {
+      const latest = readDb(store);
+      const { entry, account } = core.resolveAuthRequest(latest, body.requestId, body);
+      const minutes = entry.kind === 'recovery' ? 30 : 24 * 60;
+      const code = account ? issueInvite(store, account.id, minutes) : null;
+      audit(latest, actor, account ? 'Hisob so‘rovi tasdiqlandi' : 'Hisob so‘rovi yopildi');
+      saveDb(store, latest);
+      return { code, minutes, login: account?.username || account?.phone };
+    });
+    return reply(response, 200, result);
   }
   const exam = /^\/api\/tests\/([^/]+)\/(start|review)$/.exec(path);
   if (exam && exam[2] === 'start' && method === 'POST') return reply(response, 200, createExam(store, db, actor, exam[1]));

@@ -19,7 +19,7 @@ npm run test:server
 npm run demo
 ```
 
-Demo manzili — <http://localhost:4173/Educontrol/>. Demo o‘zgarishlari shu brauzerdagi sinov bazasiga yoziladi. Demo akkauntlari faqat namunaviy yozuvlarni ko‘rsatadi. CSS yoki brauzer kutubxonalari o‘zgarganda `npm run build` ni bajaring.
+Demo manzili — <http://localhost:4173/Educontrol/>. Sinov hisoblarini shu brauzerda yaratish, ularga kirish va bir martalik sinov kodi bilan parolini tiklash mumkin. Demo uchun uydirma telefon va parol kiriting. **Sinov rollari bilan tezkor kirish** bo‘limida namunaviy kabinetlar saqlangan. CSS yoki brauzer kutubxonalari o‘zgarganda `npm run build` ni bajaring.
 
 Server rejimini alohida terminal oynasida ishga tushiring.
 
@@ -35,7 +35,8 @@ npm run start:sqlite
 1. Admin guruh va xodimlarni yaratadi. O‘quvchilarni bitta-bitta yoki CSV orqali kiritadi.
 2. **Hisoblar va zaxira** bo‘limida ota-ona va kassir hisoblarini qo‘shadi. Ota-ona ro‘yxatdagi farzandga bog‘lanadi.
 3. Qabul qiluvchining shaxsi tekshirilgach, admin bir martalik taklif kodini beradi. Kod 24 soat amal qiladi. Foydalanuvchi kirish oynasida **Taklif** orqali parol yaratadi.
-4. Parol unutilganda foydalanuvchiga yangi taklif kodi bering. Admin paroli server terminalida `node server.cjs reset-admin` orqali, yangi `EDU_ADMIN_PASSWORD` bilan almashtiriladi.
+4. O‘quvchi va ota-ona kirish sahifasidan ro‘yxatdan o‘tish so‘rovini yuborishi mumkin. **Hisoblar va zaxira → Hisob so‘rovlari** bo‘limida admin telefon egasini tekshiradi, ota-onani farzandga bog‘laydi va 24 soat amal qiladigan faollashtirish kodini beradi.
+5. **Login yoki parolni unutdingizmi?** tugmasi ro‘yxatdagi telefon orqali tiklash so‘rovini yuboradi. Admin hisob egasini tasdiqlab, 30 daqiqalik tiklash kodini beradi. Kod faqat bir marta ishlaydi. Admin paroli server terminalida `node server.cjs reset-admin` orqali, yangi `EDU_ADMIN_PASSWORD` bilan almashtiriladi.
 
 ## Mavjud Render va Supabase versiyasi
 
