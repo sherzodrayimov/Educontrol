@@ -87,3 +87,18 @@ test('freezes use the group tariff and group schedules compare time ranges', () 
   assert.ok(core.timeOverlap('14:00 - 16:00', '15:30 - 17:00'));
   assert.equal(core.timeOverlap('14:00 - 16:00', '16:00 - 17:00'), false);
 });
+
+test('CRM follow-up reminders can be scheduled, rescheduled and completed by an administrator', () => {
+  const { db, admin, teacher } = sample();
+  const lead = db.leads.find((item) => item.stage === 'new');
+  const path = `/api/leads/${lead.id}/follow-up`;
+  const reminder = { date: '2026-12-10', note: '  Sinov darsi vaqtini tasdiqlash  ' };
+  assert.throws(() => core.mutate(db, 'PATCH', path, reminder, teacher), { status: 403 });
+  assert.throws(() => core.mutate(db, 'PATCH', path, { ...reminder, date: '2026-02-30' }, admin), { status: 400 });
+  assert.equal(core.mutate(db, 'PATCH', path, reminder, admin).lead.followUpNote, reminder.note.trim());
+  core.mutate(db, 'PATCH', path, { ...reminder, date: '2026-12-11' }, admin);
+  assert.equal(core.scopeState(db, admin).leads.find((item) => item.id === lead.id).followUpDate, '2026-12-11');
+  core.mutate(db, 'PATCH', path, { date: '', note: '' }, admin);
+  assert.equal(lead.followUpDate, '');
+  assert.equal(lead.followUpNote, '');
+});

@@ -33,6 +33,13 @@ async function main() {
       return { ...result, cookie: session?.split(';', 1)[0] };
     }
     const call = request;
+    const styles = await fetch(origin + '/assets/styles.css');
+    assert.equal(styles.status, 200);
+    assert.match(await styles.text(), /font-family: Manrope/);
+    const font = await fetch(origin + '/assets/fonts/manrope-latin.woff2');
+    assert.equal(font.headers.get('content-type'), 'font/woff2');
+    const workspace = await fetch(origin + '/assets/workspace.js');
+    assert.equal(workspace.status, 200);
     await call('GET', '/api/state', null, null, 401);
     const admin = await call('POST', '/api/auth/login', { login: 'admin', password });
     assert.equal(admin.user.role, 'admin');
@@ -54,7 +61,13 @@ async function main() {
       await call('POST', '/api/auth/invite', { code, password }, null, 401);
     }
     await call('POST', '/api/public/leads', { name: 'Murojaat', course: 'SAT', phone: '000000105' }, null, 201);
-    assert.equal((await call('GET', '/api/state', null, admin.cookie)).leads[0].stage, 'new');
+    const lead = (await call('GET', '/api/state', null, admin.cookie)).leads[0];
+    assert.equal(lead.stage, 'new');
+    const reminderPath = `/api/leads/${lead.id}/follow-up`;
+    const reminder = { date: '2026-12-10', note: 'Qayta bog‘lanish' };
+    await call('PATCH', reminderPath, reminder, sessions.teacher, 403);
+    assert.equal((await call('PATCH', reminderPath, reminder, admin.cookie)).lead.followUpDate, reminder.date);
+    assert.equal((await call('GET', '/api/state', null, admin.cookie)).leads[0].followUpNote, reminder.note);
     await call('POST', '/api/attendance/manual', { groupId: group.id, studentId: student.id, status: 'Keldi' }, sessions.teacher);
     await call('POST', '/api/attendance/manual', { groupId: group.id, studentId: student.id, status: 'Keldi' }, sessions.cashier, 403);
     const body = { studentId: student.id, amount: 100000, method: 'Naqd', requestId: randomBytes(20).toString('hex') };
@@ -77,7 +90,7 @@ async function main() {
     const backupPath = join(dir, 'backup.sqlite');
     execFileSync(process.execPath, ['server.cjs', 'backup', backupPath], { env });
     assert.ok((await stat(backupPath)).size > 0);
-    console.log('Server: auth, bir martalik taklif, rollar, murojaat, davomat, parallel to‘lov, QR tekshiruvi, Mock-Lab, SQLite zaxirasi — OK');
+    console.log('Server: auth, bir martalik taklif, rollar, murojaat va eslatma, davomat, parallel to‘lov, QR tekshiruvi, Mock-Lab, SQLite zaxirasi — OK');
   } finally {
     server.kill();
     await stopped;

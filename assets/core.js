@@ -847,6 +847,15 @@
         return { lead };
       }
 
+      if (method === 'PATCH' && /^\/api\/leads\/[^/]+\/follow-up$/.test(cleanUrl)) {
+        const lead = db.leads.find((item) => item.id === pathId && item.stage !== 'enrolled');
+        if (!lead) fail('Faol murojaat topilmadi', 404);
+        if (typeof body.note !== 'string' || body.note.trim().length > 300) fail('Izoh 300 belgidan oshmasligi kerak');
+        lead.followUpDate = body.date === '' ? '' : validateDate(body.date);
+        lead.followUpNote = lead.followUpDate ? body.note.trim() : '';
+        return { lead };
+      }
+
       if (method === 'POST' && /^\/api\/leads\/[^/]+\/convert$/.test(cleanUrl)) {
         const id = cleanUrl.split('/')[3];
         const lead = db.leads.find((l) => l.id === id);
@@ -1181,6 +1190,7 @@
         const result = {
           id: resultId,
           submissionId,
+          submittedAt: new Date().toISOString(),
           certNo: passed ? 'CERT-' + resultId.slice(4).toUpperCase() : '',
           studentId: student.id,
           studentName: student.name,

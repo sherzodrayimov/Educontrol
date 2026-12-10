@@ -33,6 +33,7 @@ const state = {
   selectedAttendanceGroupId: 'g1',
   selectedAttendanceDate: todayISO(),
   studentSearch: '',
+  leadFollowUpFilter: false,
   studentPayFilter: 'all',
   mockDifficultyFilter: 'all',
   mockSearch: '',
@@ -47,58 +48,59 @@ const state = {
 
 const ROLE_MENUS = {
   admin: [
-    { id: 'dashboard', label: 'Boshqaruv Paneli', icon: '📊' },
-    { id: 'groups_teachers', label: "Guruhlar va O'qituvchilar", icon: '🏫' },
-    { id: 'leads', label: 'Murojaatlar', icon: '🎯' },
-    { id: 'students', label: "O‘quvchilar va kvitansiyalar", icon: '🎓' },
-    { id: 'attendance', label: 'Davomat Nazorati', icon: '📋' },
-    { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
-    { id: 'payroll', label: "O'qituvchilar Oyligi (KPI)", icon: '💼' },
-    { id: 'finance', label: 'Xarajatlar va Sof Foyda', icon: '💰' },
-    { id: 'timetable', label: 'Guruhlar Jadvali', icon: '🗓️' },
-    { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
-    { id: 'leaderboard', label: 'Reyting', icon: '🏆' },
-    { id: 'telegram', label: 'Telegram Bot', icon: '✈️' },
-    { id: 'kassa_freeze', label: 'Kassa va import', icon: '💳' },
-    { id: 'branding', label: 'Markaz rekvizitlari', icon: '🎨' },
-    { id: 'system_sync', label: 'Hisoblar va zaxira', icon: '☁️' }
+    { id: 'dashboard', label: 'Boshqaruv paneli', icon: 'overview' },
+    { id: 'groups_teachers', label: "Guruhlar va o‘qituvchilar", icon: 'people' },
+    { id: 'leads', label: 'Murojaatlar', icon: 'lead' },
+    { id: 'students', label: "O‘quvchilar va kvitansiyalar", icon: 'student' },
+    { id: 'attendance', label: 'Davomat', icon: 'attendance' },
+    { id: 'homeworks', label: 'Uy vazifalari', icon: 'book' },
+    { id: 'payroll', label: "O‘qituvchilar oyligi", icon: 'wallet' },
+    { id: 'finance', label: 'Moliya hisoboti', icon: 'finance' },
+    { id: 'timetable', label: 'Dars jadvali', icon: 'calendar' },
+    { id: 'tests', label: 'Mock-Lab testlari', icon: 'exam' },
+    { id: 'leaderboard', label: 'Reyting', icon: 'trophy' },
+    { id: 'telegram', label: 'Telegram', icon: 'send' },
+    { id: 'kassa_freeze', label: 'Kassa', icon: 'receipt' },
+    { id: 'branding', label: 'Markaz rekvizitlari', icon: 'building' },
+    { id: 'system_sync', label: 'Hisoblar va zaxira', icon: 'settings' }
   ],
   teacher: [
-    { id: 'teacher_home', label: 'Mening Guruhlarim', icon: '🏫' },
-    { id: 'attendance', label: 'Davomat Nazorati', icon: '📋' },
-    { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
-    { id: 'tests', label: 'Mock Testlar Bazasi', icon: '📝' },
-    { id: 'leaderboard', label: 'Reyting', icon: '🏆' },
-    { id: 'payroll', label: 'Mening Oyligim (KPI)', icon: '💳' },
-    { id: 'timetable', label: 'Dars Jadvalim', icon: '🗓️' }
+    { id: 'teacher_home', label: 'Guruhlarim', icon: 'people' },
+    { id: 'attendance', label: 'Davomat', icon: 'attendance' },
+    { id: 'homeworks', label: 'Uy vazifalari', icon: 'book' },
+    { id: 'tests', label: 'Mock-Lab testlari', icon: 'exam' },
+    { id: 'leaderboard', label: 'Reyting', icon: 'trophy' },
+    { id: 'payroll', label: 'Oyligim', icon: 'wallet' },
+    { id: 'timetable', label: 'Dars jadvalim', icon: 'calendar' }
   ],
   student: [
-    { id: 'student_home', label: 'Mening Profilim & ID', icon: '🪪' },
-    { id: 'student_tests', label: 'Mock-Lab Testlar', icon: '✍️' },
-    { id: 'student_flashcards', label: 'Takrorlash kartochkalari', icon: '🧠' },
-    { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
-    { id: 'leaderboard', label: 'Reyting', icon: '🏆' },
-    { id: 'timetable', label: 'Dars Jadvalim', icon: '🗓️' }
+    { id: 'student_home', label: 'Profilim', icon: 'student' },
+    { id: 'student_tests', label: 'Mock-Lab testlari', icon: 'exam' },
+    { id: 'student_flashcards', label: 'Takrorlash kartochkalari', icon: 'cards' },
+    { id: 'homeworks', label: 'Uy vazifalari', icon: 'book' },
+    { id: 'leaderboard', label: 'Reyting', icon: 'trophy' },
+    { id: 'timetable', label: 'Dars jadvalim', icon: 'calendar' }
   ],
   parent: [
-    { id: 'parent_home', label: 'Farzandim Nazorati', icon: '👨‍👩‍👧' },
-    { id: 'homeworks', label: 'Uy Vazifalari', icon: '📚' },
-    { id: 'leaderboard', label: 'Reyting', icon: '🏆' },
-    { id: 'parent_payments', label: "To'lovlar va Cheklar", icon: '🧾' },
-    { id: 'timetable', label: 'Dars Jadvali', icon: '🗓️' }
+    { id: 'parent_home', label: 'Farzandim', icon: 'people' },
+    { id: 'homeworks', label: 'Uy vazifalari', icon: 'book' },
+    { id: 'leaderboard', label: 'Reyting', icon: 'trophy' },
+    { id: 'parent_payments', label: "To‘lovlar va kvitansiyalar", icon: 'receipt' },
+    { id: 'timetable', label: 'Dars jadvali', icon: 'calendar' }
   ]
 };
 
-const ROLE_LABELS = {
-  admin: 'Administrator',
-  teacher: 'O\'qituvchi',
-  student: 'O\'quvchi',
-  parent: 'Ota-ona',
-  cashier: 'Kassir'
-};
+const ROLE_LABELS = demoRoles;
+
+const uzMoneyFormatter = new Intl.NumberFormat('en', { maximumFractionDigits: 2 });
 
 function formatSom(num) {
-  return Number(num || 0).toLocaleString('uz-UZ') + ' so\'m';
+  const digits = uzMoneyFormatter.formatToParts(Number(num || 0)).map((part) => {
+    if (part.type === 'group') return '\u202f';
+    if (part.type === 'decimal') return ',';
+    return part.value;
+  }).join('');
+  return digits + '\u00a0so‘m';
 }
 
 function showToast(msg, isError = false) {
@@ -107,20 +109,9 @@ function showToast(msg, isError = false) {
   const el = document.createElement('div');
   el.id = 'edu-toast';
   el.setAttribute('role', isError ? 'alert' : 'status');
-  el.className = `toast-enter fixed bottom-5 right-5 z-[10000] max-w-sm overflow-hidden rounded-2xl shadow-2xl text-sm font-semibold text-white border ${
-    isError ? 'bg-rose-600 border-rose-500' : 'bg-slate-900 border-indigo-500/40'
-  }`;
-  el.eduHTML = `
-    <div class="px-4 py-3.5 flex items-center gap-2.5">
-      <span class="w-6 h-6 rounded-lg flex items-center justify-center text-xs font-extrabold ${
-        isError ? 'bg-white/20 text-white' : 'bg-indigo-600 text-white'
-      }">${isError ? '!' : '✓'}</span>
-      <span class="leading-snug">${escapeHTML(msg)}</span>
-    </div>
-    <div class="h-1 w-full bg-white/15">
-      <div class="toast-progress-bar h-full ${isError ? 'bg-rose-200' : 'bg-indigo-400'}"></div>
-    </div>
-  `;
+  el.className = `app-toast toast-enter ${isError ? 'is-error' : ''}`;
+  el.eduHTML = `<span class="toast-glyph">${icon(isError ? 'alert' : 'check')}</span>
+    <span>${escapeHTML(msg)}</span>`;
   document.body.appendChild(el);
   setTimeout(() => {
     if (el.parentNode) el.remove();
@@ -133,22 +124,29 @@ function closeModal() {
   if (modalRoot) modalRoot.eduHTML = '';
 }
 
-// Esc tugmasi va Space bilan Flashcard aylantirish
-document.addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && state.activeTab === 'student_flashcards' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
-    const cardEl = document.getElementById('active-flashcard');
-    if (cardEl) {
-      e.preventDefault();
+document.addEventListener('keydown', (event) => {
+  const hasModal = Boolean(document.querySelector('#modal-root .modal-panel'));
+  if (event.key === 'Escape') {
+    if (hasModal) closeModal();
+    else if (state.mobileMenuOpen) setMobileNavigation(false);
+  }
+  if (state.user && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !hasModal && !state.mobileMenuOpen) {
+    event.preventDefault();
+    openWorkspaceSearch();
+  }
+  if (event.code === 'Space' && !hasModal && state.activeTab === 'student_flashcards' &&
+      !['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(document.activeElement?.tagName)) {
+    const card = document.getElementById('active-flashcard');
+    if (card) {
+      event.preventDefault();
       state.flashcardFlipped = !state.flashcardFlipped;
-      cardEl.classList.toggle('is-flipped', state.flashcardFlipped);
+      card.classList.toggle('is-flipped', state.flashcardFlipped);
     }
   }
-  if (e.key === 'Escape') {
-    const modalRoot = document.getElementById('modal-root');
-    if (modalRoot && modalRoot.innerHTML.trim() !== '') {
-      closeModal();
-    }
-  }
+});
+
+matchMedia('(max-width: 959px)').addEventListener('change', (event) => {
+  if (!event.matches && state.mobileMenuOpen) setMobileNavigation(false, false);
 });
 
 document.getElementById('modal-root').addEventListener('click', (e) => {
@@ -167,16 +165,35 @@ function clearExamTimer() {
 }
 
 function monthPicker() {
-  return `<label class="block mb-4 text-sm font-semibold">Hisob davri
-    <input id="filter-report-month" type="month" required value="${state.month}" class="ml-2 rounded-lg border border-slate-300 px-3 py-2">
-  </label>`;
+  const [year, month] = state.month.split('-');
+  return `<div class="report-month" role="group" aria-label="Hisob davri">
+    ${icon('calendar')}<span aria-hidden="true">Hisob davri</span>
+    <select id="filter-report-month" aria-label="Hisob oyi">${uzMonths.map((name, index) => {
+      const value = String(index + 1).padStart(2, '0');
+      return `<option value="${value}" ${value === month ? 'selected' : ''}>${name.charAt(0).toUpperCase() + name.slice(1)}</option>`;
+    }).join('')}</select>
+    <input id="filter-report-year" type="number" inputmode="numeric" value="${year}" aria-label="Hisob yili" min="1000" max="9999" step="1">
+  </div>`;
 }
 
 function enableMonthPicker(container) {
-  container.querySelector('#filter-report-month')?.addEventListener('change', (event) => {
-    try { state.month = accountingMonth(event.target.value); render(); }
-    catch (error) { showToast(error.message, true); }
-  });
+  const month = container.querySelector('#filter-report-month');
+  const year = container.querySelector('#filter-report-year');
+  if (!month || !year) return;
+  function update(event) {
+    if (!year.reportValidity() || !/^\d{4}$/.test(year.value)) {
+      year.value = state.month.slice(0, 4);
+      return;
+    }
+    const active = event.currentTarget.id;
+    try {
+      state.month = accountingMonth(`${year.value}-${month.value}`);
+      render();
+      document.getElementById(active)?.focus({ preventScroll: true });
+    } catch (error) { showToast(error.message, true); }
+  }
+  month.addEventListener('change', update);
+  year.addEventListener('change', update);
 }
 
 async function loadState() {
@@ -201,82 +218,23 @@ async function loadState() {
 
 function render() {
   if (!state.user || !state.data) {
+    document.body.classList.remove('mobile-menu-open');
+    delete document.getElementById('app').dataset.previousTab;
     renderLogin();
     return;
   }
 
   const menu = menuFor(state.user);
   const root = document.getElementById('app');
-  root.onmousemove = null;
-  root.className = 'min-h-screen app-grid-bg flex flex-col md:flex-row';
-
-  root.eduHTML = `
-    <aside class="w-full md:w-64 bg-[#0f172a] text-slate-100 flex flex-col shrink-0 shadow-xl">
-      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-lg bg-[#4f46e5] flex items-center justify-center font-bold text-lg text-white shadow-md shadow-indigo-600/30">◈</div>
-          <div>
-            <div class="font-extrabold tracking-wider text-base text-white">EDUCONTROL</div>
-            <div class="text-[11px] text-indigo-300">${ROLE_LABELS[state.user.role]}</div>
-          </div>
-        </div>
-        <button aria-controls="primary-navigation" aria-expanded="${state.mobileMenuOpen}" id="mobile-nav-toggle" class="edu-btn md:hidden px-3 py-1.5 rounded-lg bg-slate-800 text-xs font-semibold text-white">
-          ${state.mobileMenuOpen ? '✕ Yopish' : '☰ Menyu'}
-        </button>
-      </div>
-      <nav id="primary-navigation" aria-label="Asosiy menyu" class="p-3 flex-1 space-y-1 overflow-y-auto ${state.mobileMenuOpen ? 'block' : 'hidden'} md:block">
-        ${menu
-          .map(
-            (item) => `
-          <button ${state.activeTab === item.id ? 'aria-current="page"' : ''} data-tab="${item.id}" class="nav-btn edu-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
-              state.activeTab === item.id
-                ? 'bg-[#4f46e5] text-white shadow-md translate-x-0.5'
-                : 'text-slate-300 hover:bg-slate-800 hover:text-white hover:translate-x-0.5'
-            }">
-            <span>${item.icon}</span>
-            <span class="truncate">${item.label}</span>
-          </button>`
-          )
-          .join('')}
-      </nav>
-      <div class="p-4 border-t border-slate-800 bg-slate-950/40 ${state.mobileMenuOpen ? 'block' : 'hidden'} md:block">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-bold">
-            ${DEMO ? 'Sinov rejimi' : 'Markaz serveri'}
-          </span>
-        </div>
-        <div class="text-xs font-semibold text-white truncate">${state.user.name}</div>
-        <div class="text-[11px] text-slate-400 mb-3">${ROLE_LABELS[state.user.role]}</div>
-        <button id="logout-btn" class="edu-btn w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-rose-600 text-xs font-semibold text-slate-200 hover:text-white transition">
-          Chiqish
-        </button>
-      </div>
-    </aside>
-    <main class="min-w-0 flex-1 p-4 md:p-8 overflow-y-auto">
-      <div class="max-w-7xl mx-auto animate-page-enter" id="main-content"></div>
-    </main>
-  `;
-
-  const toggleBtn = document.getElementById('mobile-nav-toggle');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      state.mobileMenuOpen = !state.mobileMenuOpen;
-      render();
-    });
-  }
-
-  document.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      clearExamTimer();
-      state.activeTab = btn.dataset.tab;
-      state.mobileMenuOpen = false;
-      render();
-    });
-  });
-
-  document.getElementById('logout-btn').addEventListener('click', logout);
+  document.title = `${getCenterBranding().centerName} — ${menu.find((item) => item.id === state.activeTab)?.label || 'Kabinet'}`;
+  root.className = 'workspace-shell';
+  document.body.classList.remove('mobile-menu-open');
+  root.eduHTML = workspaceFrame(menu);
+  bindWorkspace(root);
 
   const main = document.getElementById('main-content');
+  if (root.dataset.previousTab !== state.activeTab) main.classList.add('animate-page-enter');
+  root.dataset.previousTab = state.activeTab;
   switch (state.activeTab) {
     case 'dashboard':
       renderAdminDashboard(main);
@@ -348,119 +306,6 @@ function render() {
   enableMonthPicker(main);
 }
 
-// ==================== 2. ADMIN DASHBOARD ====================
-function renderAdminDashboard(container) {
-  const students = state.data.users.filter((u) => u.role === 'student' && !u.archived);
-  const activeLeads = state.data.leads.filter((lead) => lead.stage !== 'enrolled');
-  const paidCount = students.filter((s) => getStudentFinance(s).isPaid).length;
-  const debtorCount = students.filter((s) => getStudentFinance(s).debt > 0).length;
-  const { revenue: totalRevenue, expenses, payroll, profit: netProfit } = monthlyTotals(state.data, state.month);
-  const totalExpenses = expenses + payroll;
-
-  container.eduHTML = `
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-2xl font-bold text-slate-900">Boshqaruv Paneli</h2>
-        <p class="text-sm text-slate-500">Markazning tanlangan oy bo‘yicha ko‘rsatkichlari</p>
-      </div>
-      ${DEMO ? `<div class="flex flex-wrap items-center gap-2.5">
-        <button id="export-db-btn" class="edu-btn px-4 py-2 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold shadow-sm transition">
-          ⬇ db.json eksport
-        </button>
-        <button id="reset-db-btn" class="edu-btn px-4 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold shadow-sm transition">
-          ↻ Demo bazani tiklash
-        </button>
-      </div>` : ''}
-    </div>
-    ${monthPicker()}
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div class="text-xs font-semibold text-slate-400 uppercase">Faol O'quvchilar</div>
-        <div data-countup="${students.length}" data-suffix=" nafar" class="text-2xl font-extrabold text-slate-900 mt-1">${students.length} nafar</div>
-        <div class="text-xs mt-1.5 flex items-center gap-2">
-          <span class="text-emerald-600 font-semibold">To'lagan: ${paidCount}</span>
-          <span class="text-slate-300">•</span>
-          <span class="text-rose-600 font-semibold">Qarzdor: ${debtorCount}</span>
-        </div>
-      </div>
-      <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div class="text-xs font-semibold text-slate-400 uppercase">Faol murojaatlar</div>
-        <div data-countup="${activeLeads.length}" data-suffix=" ta" class="text-2xl font-extrabold text-indigo-600 mt-1">${activeLeads.length} ta</div>
-        <div class="text-xs text-slate-500 mt-1.5">Guruhga qo'shilgan: ${state.data.leads.filter((l) => l.stage === 'enrolled').length} ta</div>
-      </div>
-      <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div class="text-xs font-semibold text-slate-400 uppercase">Umumiy Tushum</div>
-        <div data-countup="${totalRevenue}" data-format="som" class="text-2xl font-extrabold text-emerald-600 mt-1">${formatSom(totalRevenue)}</div>
-        <div class="text-xs text-slate-500 mt-1.5">Xarajatlar: ${formatSom(totalExpenses)}</div>
-      </div>
-      <div class="edu-card bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div class="text-xs font-semibold text-slate-400 uppercase">Sof Foyda (P&L)</div>
-        <div data-countup="${netProfit}" data-format="som" class="text-2xl font-extrabold ${netProfit >= 0 ? 'text-slate-900' : 'text-rose-600'} mt-1">${formatSom(netProfit)}</div>
-        <div class="text-xs text-indigo-600 mt-1.5">Mock testlar: ${state.data.tests.length} ta</div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h3 class="font-bold text-slate-900 mb-4">So'nggi Davomat Qaydlari</h3>
-        <div class="space-y-2.5">
-          ${
-            state.data.attendanceRecords.length > 0
-              ? state.data.attendanceRecords
-                  .slice(0, 6)
-                  .map(
-                    (a) => `
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/40 border border-slate-100 transition">
-                    <div>
-                      <div class="font-semibold text-sm text-slate-800">${a.studentName}</div>
-                      <div class="text-xs text-slate-500">${a.groupName} • ${a.date} ${a.time}${a.reason ? ` • Izoh: ${a.reason}` : ''}</div>
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold ${
-                      a.status === 'Keldi'
-                        ? 'bg-emerald-100 text-emerald-700'
-                        : a.status === 'Kechikdi'
-                        ? 'bg-amber-100 text-amber-700'
-                        : a.status === 'Sababli'
-                        ? 'bg-sky-100 text-sky-700'
-                        : 'bg-rose-100 text-rose-700'
-                    }">${a.status}</span>
-                  </div>`
-                  )
-                  .join('')
-              : '<div class="text-xs text-slate-400 text-center py-6">Davomat qaydlari mavjud emas</div>'
-          }
-        </div>
-      </div>
-      <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <h3 class="font-bold text-slate-900 mb-4">So'nggi To'lovlar</h3>
-        <div class="space-y-2.5">
-          ${
-            state.data.payments.length > 0
-              ? state.data.payments
-                  .slice(0, 6)
-                  .map(
-                    (p) => `
-                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-emerald-50/40 border border-slate-100 transition">
-                    <div>
-                      <div class="font-semibold text-sm text-slate-800">${p.studentName}</div>
-                      <div class="text-xs text-slate-500">${p.receiptNo} • ${p.method} • ${p.date}</div>
-                    </div>
-                    <span class="font-bold text-sm text-indigo-600">${formatSom(p.amount)}</span>
-                  </div>`
-                  )
-                  .join('')
-              : '<div class="text-xs text-slate-400 text-center py-6">To\'lovlar mavjud emas</div>'
-          }
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.getElementById('export-db-btn')?.addEventListener('click', exportDbJson);
-  document.getElementById('reset-db-btn')?.addEventListener('click', resetDemoDb);
-}
-
 // ==================== 3. GURUHLAR VA O'QITUVCHILAR ====================
 function renderGroupsAndTeachers(container) {
   const teachers = state.data.users.filter((u) => u.role === 'teacher' && !u.archived);
@@ -468,7 +313,7 @@ function renderGroupsAndTeachers(container) {
 
   container.eduHTML = `
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-slate-900">Guruhlar va O'qituvchilar</h2>
+      <h2 class="text-2xl font-bold text-slate-900">Guruhlar va o‘qituvchilar</h2>
       <p class="text-sm text-slate-500">O'qituvchilar tarkibi va o'quv guruhlarini yaratish, tahrirlash va boshqarish</p>
     </div>
 
@@ -713,6 +558,8 @@ function renderLeads(container) {
     { key: 'enrolled', title: 'Guruhga qo\'shildi', color: 'border-emerald-500' }
   ];
 
+  const due = (lead) => lead.stage !== 'enrolled' && Boolean(lead.followUpDate) && lead.followUpDate <= todayISO();
+  const dueCount = state.data.leads.filter(due).length;
   container.eduHTML = `
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <div>
@@ -723,14 +570,18 @@ function renderLeads(container) {
         <input id="lead-name" placeholder="Ism familiya" required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
         <input id="lead-phone" placeholder="+998 90 ..." required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
         <input id="lead-course" placeholder="Kurs nomi" required class="px-3 py-1.5 text-sm border border-slate-200 rounded-lg" />
-        <button type="submit" class="edu-btn px-4 py-1.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">+ Lid qo'shish</button>
+        <button type="submit" class="edu-btn px-4 py-1.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">+ Murojaat qo‘shish</button>
       </form>
     </div>
 
+    <div class="flex flex-wrap gap-2 mb-4">
+      <button id="leads-show-all" type="button" class="button-secondary" aria-pressed="${!state.leadFollowUpFilter}">Hammasi</button>
+      <button id="leads-show-due" type="button" class="button-secondary" aria-pressed="${state.leadFollowUpFilter}">${icon('bell')} Bog‘lanish kerak · ${dueCount}</button>
+    </div>
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
       ${stages
         .map((st) => {
-          const items = state.data.leads.filter((l) => l.stage === st.key);
+          const items = state.data.leads.filter((lead) => lead.stage === st.key && (!state.leadFollowUpFilter || due(lead)));
           return `
           <div class="bg-white/95 rounded-2xl border-t-4 ${st.color} border-x border-b border-slate-200 p-4 shadow-sm">
             <div class="flex items-center justify-between mb-3">
@@ -744,12 +595,15 @@ function renderLeads(container) {
                 <div class="edu-card p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <div>
-                      <div class="font-bold text-sm text-slate-900">${lead.name}</div>
-                      <div class="text-xs text-slate-500">${lead.phone} • <span class="text-indigo-600 font-medium">${lead.course}</span></div>
+                      <div class="font-bold text-sm text-slate-900">${escapeHTML(lead.name)}</div>
+                      <div class="text-xs text-slate-500">${escapeHTML(lead.phone)} • <span class="text-indigo-600 font-medium">${escapeHTML(lead.course)}</span></div>
                     </div>
                     <button data-del-lead="${lead.id}" title="O'chirish" class="del-lead-btn px-1.5 py-0.5 rounded text-xs text-rose-600 hover:bg-rose-100 font-bold">✕</button>
                   </div>
-                  <div class="flex items-center gap-1.5 pt-1">
+                  ${lead.stage !== 'enrolled' ? `<button type="button" data-lead-reminder="${escapeHTML(lead.id)}" class="lead-reminder-button ${lead.followUpDate && lead.followUpDate <= todayISO() ? 'is-due' : ''}">
+                    ${icon('bell')}${lead.followUpDate ? displayDate(lead.followUpDate) : 'Eslatma qo‘yish'}
+                  </button>` : ''}
+                  <div class="lead-actions">
                     <select data-lead-id="${lead.id}" class="lead-stage-select flex-1 text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white">
                       ${stages.map((opt) => `<option value="${opt.key}" ${opt.key === lead.stage ? 'selected' : ''}>${opt.title}</option>`).join('')}
                     </select>
@@ -769,6 +623,14 @@ function renderLeads(container) {
     </div>
   `;
 
+  for (const [id, filter] of [['leads-show-all', false], ['leads-show-due', true]]) {
+    container.querySelector('#' + id).addEventListener('click', () => {
+      state.leadFollowUpFilter = filter;
+      render();
+      document.getElementById(id)?.focus({ preventScroll: true });
+    });
+  }
+
   document.getElementById('add-lead-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -780,7 +642,7 @@ function renderLeads(container) {
           course: document.getElementById('lead-course').value
         })
       });
-      showToast('Yangi lid qo\'shildi');
+      showToast('Yangi murojaat qo‘shildi');
       await loadState();
     } catch (err) {
       showToast(err.message, true);
@@ -806,12 +668,17 @@ function renderLeads(container) {
     btn.addEventListener('click', async () => {
       try {
         await api(`/api/leads/${btn.dataset.delLead}`, { method: 'DELETE' });
-        showToast('Lid o\'chirildi');
+        showToast('Murojaat o‘chirildi');
         await loadState();
       } catch (err) {
         showToast(err.message, true);
       }
     });
+  });
+
+  for (const button of container.querySelectorAll('[data-lead-reminder]')) button.addEventListener('click', () => {
+    const lead = state.data.leads.find((item) => item.id === button.dataset.leadReminder);
+    if (lead) openFollowUp(lead);
   });
 
   document.querySelectorAll('.convert-lead-btn').forEach((btn) => {
@@ -951,7 +818,7 @@ function renderStudentsAndReceipts(container) {
                       return `
                       <tr class="hover:bg-slate-50/80 transition">
                         <td class="p-4">
-                          <div class="font-bold text-slate-900">${st.name}</div>
+                          <button type="button" data-student-profile="${escapeHTML(st.id)}" class="student-link">${escapeHTML(st.name)}</button>
                           <div class="text-xs text-slate-500">${st.phone || '-'}</div>
                         </td>
                         <td class="p-4 text-xs font-semibold text-indigo-600">${fin.groupName}</td>
@@ -1068,6 +935,10 @@ function renderStudentsAndReceipts(container) {
     method: document.getElementById('pay-method').value
   }));
 
+  for (const button of container.querySelectorAll('[data-student-profile]')) {
+    button.addEventListener('click', () => openStudentOverview(button.dataset.studentProfile));
+  }
+
   document.querySelectorAll('.edit-st-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const st = state.data.users.find((u) => u.id === btn.dataset.editSt);
@@ -1142,24 +1013,27 @@ function openEditStudentModal(student) {
 
 function openReceiptModal(payment) {
   const modalRoot = document.getElementById('modal-root');
+  const brand = getCenterBranding();
   modalRoot.eduHTML = `
     <div class="modal-backdrop">
       <div class="modal-panel max-w-md p-6">
         <div id="printable-receipt" class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center space-y-4">
-          <div class="text-xl font-extrabold tracking-widest text-indigo-900">EDUCONTROL</div>
-          <div class="text-xs text-slate-500">To‘lov kvitansiyasi</div>
+          <div class="inline-flex items-center justify-center gap-2 text-xl font-extrabold text-indigo-900">${brandMark(brand)} ${escapeHTML(brand.centerName)}</div>
+          <h2 class="text-sm font-semibold text-slate-700">To‘lov kvitansiyasi</h2>
+          ${brand.address ? `<p class="text-xs text-slate-600">${escapeHTML(brand.address)}</p>` : ''}
           <div class="border-y border-slate-200 py-3 text-left text-sm space-y-1.5">
             <div class="flex justify-between"><span class="text-slate-500">Chek raqami:</span><span class="font-mono font-bold">${payment.receiptNo}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">O'quvchi:</span><span class="font-bold">${payment.studentName}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">Guruh:</span><span>${payment.groupName}</span></div>
             <div class="flex justify-between"><span class="text-slate-500">To'lov usuli:</span><span>${payment.method}</span></div>
-            <div class="flex justify-between"><span class="text-slate-500">Sana:</span><span>${payment.date}</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Sana:</span><span>${displayDate(payment.date)}</span></div>
             <div class="flex justify-between text-base pt-2 border-t border-slate-100"><span class="font-semibold">Summa:</span><span class="font-extrabold text-emerald-600">${formatSom(payment.amount)}</span></div>
           </div>
           <div class="flex justify-center py-2">
             ${generateQrSvg(verificationURL(payment.receiptNo), 124)}
           </div>
-          <div class="text-[11px] text-slate-400">QR kod orqali kvitansiya yozuvini tekshiring</div>
+          <div class="text-[11px] text-slate-600">QR kod orqali kvitansiya yozuvini tekshiring</div>
+          ${brand.receiptFooter ? `<p class="text-xs text-slate-600">${escapeHTML(brand.receiptFooter)}</p>` : ''}
         </div>
         <div class="flex gap-3 mt-5">
           <button id="print-receipt-btn" class="edu-btn flex-1 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700">Chop etish / PDF</button>
@@ -1190,7 +1064,7 @@ function renderAttendance(container) {
 
   container.eduHTML = `
     <div class="mb-4">
-      <h2 class="text-2xl font-bold text-slate-900">Davomat Nazorati</h2>
+      <h2 class="text-2xl font-bold text-slate-900">Davomat</h2>
       <p class="text-sm text-slate-500">Guruh o'quvchilari uchun tezkor davomat belgilash va ota-onalarni avtomatik xabardor qilish</p>
     </div>
 
@@ -1701,7 +1575,7 @@ function renderTestsManager(container) {
   container.eduHTML = `
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <div>
-        <h2 class="text-2xl font-bold text-slate-900">Mock Testlar Bazasi</h2>
+        <h2 class="text-2xl font-bold text-slate-900">Mock-Lab testlari</h2>
         <p class="text-sm text-slate-500">Darajali mock imtihonlar, javob izohlari va QR sertifikat mezonlarini boshqarish</p>
       </div>
       <button id="open-create-test-btn" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
@@ -2245,7 +2119,7 @@ function renderLeaderboard(container) {
   container.eduHTML = `
     <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
       <div>
-        <h2 class="text-2xl font-bold text-slate-900">🏆 Mock-Lab Reyting (Leaderboard)</h2>
+        <h2 class="text-2xl font-bold text-slate-900">🏆 Mock-Lab reytingi</h2>
         <p class="text-sm text-slate-500">Eng yuqori ball va eng tezkor vaqt ko'rsatkichiga ega o'quvchilar jadvali</p>
       </div>
       <select id="lb-test-filter" class="px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 shadow-sm">
@@ -2329,15 +2203,15 @@ function renderLeaderboard(container) {
 function renderTeacherHome(container) {
   const myGroups = state.data.groups.filter((g) => g.teacherId === state.user.id);
   container.eduHTML = `
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h2 class="text-2xl font-bold text-slate-900">Xush kelibsiz, ${state.user.name}!</h2>
-        <p class="text-sm text-slate-500">Guruhlaringiz, davomat belgilash va mock test boshqaruvi</p>
+    <section class="role-banner today-banner rise">
+      <div><span class="banner-date">${icon('calendar')}${displayDate(todayISO())}</span>
+        <h1>Xush kelibsiz, ${escapeHTML(state.user.name)}</h1>
+        <p>${myGroups.length} ta guruh · Darslar va davomat</p></div>
+      <div class="banner-actions">
+        <button type="button" id="teacher-att-shortcut" class="button-banner">${icon('attendance')}Davomatni belgilash</button>
+        <button type="button" id="teacher-schedule" class="button-banner is-outline">${icon('calendar')}Jadval</button>
       </div>
-      <button id="teacher-att-shortcut" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
-        📋 Davomat Nazoratini Ochish
-      </button>
-    </div>
+    </section>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
       ${myGroups
         .map((g) => {
@@ -2345,20 +2219,18 @@ function renderTeacherHome(container) {
           return `
           <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
             <div class="flex justify-between items-center">
-              <h3 class="font-bold text-lg text-slate-900">${g.name}</h3>
-              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${g.room}</span>
+              <h3 class="font-bold text-lg text-slate-900">${escapeHTML(g.name)}</h3>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${escapeHTML(g.room)}</span>
             </div>
-            <div class="text-sm text-slate-500">${g.days} • ${g.time}</div>
+            <div class="text-sm text-slate-500">${escapeHTML(g.days)} • ${escapeHTML(g.time)}</div>
             <div class="text-xs font-semibold text-slate-700 pt-2">O'quvchilar soni: ${count} nafar</div>
           </div>`;
         })
-        .join('')}
+        .join('') || '<p class="empty-message">Hozircha sizga guruh biriktirilmagan.</p>'}
     </div>
   `;
-  document.getElementById('teacher-att-shortcut').addEventListener('click', () => {
-    state.activeTab = 'attendance';
-    render();
-  });
+  container.querySelector('#teacher-att-shortcut').addEventListener('click', () => openWorkspaceTab('attendance', 'att-group-select'));
+  container.querySelector('#teacher-schedule').addEventListener('click', () => openWorkspaceTab('timetable'));
 }
 
 function computeStudentGamification(studentId) {
@@ -2512,20 +2384,15 @@ function renderStudentHome(container) {
   });
 
   container.eduHTML = `
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h2 class="text-2xl font-bold text-slate-900">Salom, ${student.name}!</h2>
-          <span class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-extrabold shadow-sm">
-            ⭐ Level ${gami.level} • ${gami.xp} XP
-          </span>
-        </div>
-        <p class="text-sm text-slate-500 mt-0.5">Shaxsiy kabinet, davomat streak, yutuq nishonlari va QR sertifikatlar</p>
+    <section class="role-banner today-banner rise">
+      <div><span class="banner-date">${icon('student')}${escapeHTML(group.name)}</span>
+        <h1>Salom, ${escapeHTML(student.name)}</h1>
+        <p>${gami.level}-daraja · ${gami.xp} XP</p></div>
+      <div class="banner-actions">
+        <button type="button" id="go-tests-btn" class="button-banner">${icon('exam')}Mock-Lab testlari</button>
+        <button type="button" id="student-schedule" class="button-banner is-outline">${icon('calendar')}Jadval</button>
       </div>
-      <button id="go-tests-btn" class="edu-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow">
-        ✍️ Mock-Lab Testlarga O'tish
-      </button>
-    </div>
+    </section>
 
     <!-- Davomat Streak + XP Progress Banner -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
@@ -2536,7 +2403,7 @@ function renderStudentHome(container) {
               🔥
             </div>
             <div>
-              <div class="text-xs uppercase tracking-wider text-indigo-300 font-bold">Davomat Streak Hisoblagichi</div>
+              <div class="text-xs uppercase tracking-wider text-indigo-300 font-bold">Ketma-ket davomat</div>
               <div class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
                 ${gami.currentStreak} dars ketma-ket
               </div>
@@ -2583,7 +2450,7 @@ function renderStudentHome(container) {
       <div class="lg:col-span-5 edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-4">
         <div class="flex items-center justify-between">
           <div>
-            <div class="text-xs font-bold uppercase text-slate-400">Akademik Daraja</div>
+            <div class="text-xs font-bold uppercase text-slate-400">O‘quv darajasi</div>
             <div class="text-xl font-extrabold text-slate-900 mt-0.5">Level ${gami.level}</div>
           </div>
           <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-extrabold">
@@ -2737,10 +2604,8 @@ function renderStudentHome(container) {
     </div>
   `;
 
-  document.getElementById('go-tests-btn').addEventListener('click', () => {
-    state.activeTab = 'student_tests';
-    render();
-  });
+  container.querySelector('#go-tests-btn').addEventListener('click', () => openWorkspaceTab('student_tests'));
+  container.querySelector('#student-schedule').addEventListener('click', () => openWorkspaceTab('timetable'));
 
   document.querySelectorAll('.profile-cert-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2755,6 +2620,9 @@ function renderStudentHome(container) {
 function renderStudentTests(container) {
   const student = state.data.users.find((u) => u.id === state.user.id) || state.user;
   const q = state.mockSearch.trim().toLowerCase();
+  const attempts = state.data.tests.flatMap((test) => test.results
+    .filter((result) => result.studentId === student.id).map((result) => ({ test, result })))
+    .sort((a, b) => String(b.result.submittedAt || b.result.date).localeCompare(String(a.result.submittedAt || a.result.date)));
 
   const filteredTests = state.data.tests.filter((t) => {
     const level = t.difficulty || 'Intermediate';
@@ -2859,7 +2727,17 @@ function renderStudentTests(container) {
           : '<div class="col-span-2 bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-400">Tanlangan filtr bo\'yicha mock testlar topilmadi</div>'
       }
     </div>
+    ${studentAttemptHistory(attempts)}
   `;
+
+  for (const button of container.querySelectorAll('[data-history-review]')) button.addEventListener('click', () => {
+    const attempt = attempts[Number(button.dataset.historyReview)];
+    if (attempt) loadStudentReview(attempt.test.id, attempt.result);
+  });
+  for (const button of container.querySelectorAll('[data-history-certificate]')) button.addEventListener('click', () => {
+    const attempt = attempts[Number(button.dataset.historyCertificate)];
+    if (attempt) openCertificateModal(attempt.test, attempt.result);
+  });
 
   document.getElementById('go-lb-btn').addEventListener('click', () => {
     state.activeTab = 'leaderboard';
@@ -3488,6 +3366,7 @@ function openAnswerReviewModal(test, result) {
 // ==================== QR-TASDIQLANGAN NATIJA SERTIFIKATI ====================
 function openCertificateModal(test, result) {
   const modalRoot = document.getElementById('modal-root');
+  const brand = getCenterBranding();
   const pct = result.percentage ?? Math.round((result.score / (result.total || 1)) * 100);
   if (!result.certNo) return showToast('Bu urinishga sertifikat berilmagan', true);
   const certId = result.certNo;
@@ -3499,7 +3378,7 @@ function openCertificateModal(test, result) {
         <div id="printable-certificate" class="border-4 double border-indigo-900 rounded-2xl p-7 md:p-9 bg-gradient-to-br from-white via-indigo-50/30 to-slate-50 text-center space-y-5 relative">
           <div class="flex items-center justify-between text-xs text-slate-400 font-mono">
             <span>ID: ${certId}</span>
-            <span>EDUCONTROL MOCK-LAB</span>
+            <span>${escapeHTML(brand.centerName)} · Mock-Lab</span>
           </div>
 
           <div class="space-y-1">
@@ -3523,8 +3402,8 @@ function openCertificateModal(test, result) {
 
           <div class="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-200 text-left">
             <div class="space-y-1 text-xs text-slate-500">
-              <div>Sana: <b class="text-slate-800">${result.date}</b></div>
-              <div>Mas'ul o'qituvchi: <b class="text-slate-800">${teacher ? teacher.name : 'EDUCONTROL Akademiya'}</b></div>
+              <div>Sana: <b class="text-slate-800">${displayDate(result.date)}</b></div>
+              <div>Mas'ul o'qituvchi: <b class="text-slate-800">${teacher ? teacher.name : escapeHTML(brand.centerName)}</b></div>
               <div class="text-[11px] text-indigo-600 font-semibold">Sertifikat raqamini QR kod orqali tekshiring</div>
             </div>
             <div class="p-2 bg-white rounded-xl border border-slate-200 shadow-sm">
@@ -3554,10 +3433,15 @@ function renderParentHome(container) {
   const children = state.data.users.filter((u) => u.role === 'student' && (parent.childIds || []).includes(u.id));
 
   container.eduHTML = `
-    <div class="mb-6">
-      <h2 class="text-2xl font-bold text-slate-900">Ota-ona Kabineti — ${parent.name}</h2>
-      <p class="text-sm text-slate-500">Farzandlaringizning darsga qatnashishi, mock test natijalari va to'lov holati</p>
-    </div>
+    <section class="role-banner today-banner rise">
+      <div><span class="banner-date">${icon('people')}Ota-ona kabineti</span>
+        <h1>${escapeHTML(parent.name)}</h1>
+        <p>${children.length ? 'Farzandingizning davomati va o‘quv natijalari' : 'Hisobingizga o‘quvchi hali bog‘lanmagan'}</p></div>
+      <div class="banner-actions">
+        <button type="button" id="parent-current-payments" class="button-banner">${icon('receipt')}To‘lovlar</button>
+        <button type="button" id="parent-current-schedule" class="button-banner is-outline">${icon('calendar')}Jadval</button>
+      </div>
+    </section>
     <div class="space-y-6">
       ${children
         .map((child) => {
@@ -3573,8 +3457,8 @@ function renderParentHome(container) {
           <div class="edu-card bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
             <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-lg font-bold text-slate-900">${child.name}</h3>
-                <div class="text-xs text-indigo-600 font-semibold">${fin.groupName}</div>
+                <h3 class="text-lg font-bold text-slate-900">${escapeHTML(child.name)}</h3>
+                <div class="text-xs text-indigo-600 font-semibold">${escapeHTML(fin.groupName)}</div>
               </div>
               <span class="px-3 py-1 rounded-full text-xs font-bold ${fin.isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
                 ${fin.isPaid ? 'To\'lov qilingan' : `Qarzdorlik: ${formatSom(fin.debt)}`}
@@ -3592,7 +3476,7 @@ function renderParentHome(container) {
                           return `
                           <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-100 flex items-center justify-between text-xs">
                             <div>
-                              <div class="font-bold text-slate-900">${m.test.title}</div>
+                              <div class="font-bold text-slate-900">${escapeHTML(m.test.title)}</div>
                               <div class="text-slate-500">⏱ ${formatDuration(m.result.timeSpentSeconds)} • ${m.result.date}</div>
                             </div>
                             <span class="font-extrabold text-indigo-700">${m.result.score}/${m.result.total} (${pct}%)</span>
@@ -3636,6 +3520,8 @@ function renderParentHome(container) {
         .join('')}
     </div>
   `;
+  container.querySelector('#parent-current-payments').addEventListener('click', () => openWorkspaceTab('parent_payments'));
+  container.querySelector('#parent-current-schedule').addEventListener('click', () => openWorkspaceTab('timetable'));
 }
 
 function renderParentPayments(container) {
@@ -3667,7 +3553,7 @@ function renderParentPayments(container) {
               <td class="p-4 font-mono text-xs font-bold text-indigo-600">${p.receiptNo}</td>
               <td class="p-4 font-semibold">${p.studentName}</td>
               <td class="p-4 font-bold text-emerald-600">${formatSom(p.amount)}</td>
-              <td class="p-4 text-slate-500">${p.date}</td>
+              <td class="p-4 text-slate-500">${displayDate(p.date)}</td>
               <td class="p-4 text-right">
                 <button data-receipt-id="${p.id}" class="parent-receipt-btn edu-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Ko'rish / Chop etish</button>
               </td>
@@ -4042,7 +3928,7 @@ function renderHomeworksModule(container) {
     container.eduHTML = `
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 class="text-2xl font-bold text-slate-900">📚 Mening Uy Vazifalarim</h2>
+          <h2 class="text-2xl font-bold text-slate-900">📚 Mening Uy vazifalarim</h2>
           <p class="text-sm text-slate-500">Topshiriqlarni matn yoki havola ko'rinishida yuboring va 100 ballik baholarni kuzating</p>
         </div>
         <div class="flex gap-1.5">
@@ -4163,7 +4049,7 @@ function renderHomeworksModule(container) {
 
     container.eduHTML = `
       <div class="mb-6">
-        <h2 class="text-2xl font-bold text-slate-900">📚 Farzandlarim Uy Vazifalari</h2>
+        <h2 class="text-2xl font-bold text-slate-900">📚 Farzandlarim Uy vazifalari</h2>
         <p class="text-sm text-slate-500">Topshirilgan uy vazifalari va o'qituvchilar qo'ygan 100 ballik baholar</p>
       </div>
       <div class="space-y-6">
@@ -4215,7 +4101,7 @@ function renderHomeworksModule(container) {
 
   container.eduHTML = `
     <div class="mb-6">
-      <h2 class="text-2xl font-bold text-slate-900">📚 Uy Vazifalari (Homework Tracker)</h2>
+      <h2 class="text-2xl font-bold text-slate-900">📚 Uy vazifalari</h2>
       <p class="text-sm text-slate-500">Guruhlarga topshiriq va muddat belgilang, o'quvchi javoblarini 100 ballik tizimda baholang</p>
     </div>
 
@@ -4477,7 +4363,7 @@ function openTeacherGradeHomeworkModal(hw) {
 function getDefaultBranding() {
   return {
     centerName: 'EDUCONTROL',
-    tagline: "O'quv markazini boshqarish va Mock-Lab imtihon tizimi",
+    tagline: "Davomat, to‘lovlar va Mock-Lab imtihonlarini yagona kabinetda boshqaring.",
     logoDataUrl: '',
     phone: '',
     address: '',
@@ -4508,105 +4394,6 @@ function renderBrandLogoBadge(branding, sizeClass) {
   '</div>';
 }
 
-function applyWhiteLabelBrandingEverywhere() {
-  var b = getCenterBranding();
-  document.title = b.centerName + " — O'quv Markazi Boshqaruv Tizimi";
-
-  // Sidebar va yuqori paneldagi nom va logotipni yangilash
-  var aside = document.querySelector('aside');
-  if (aside) {
-    var walker = document.createTreeWalker(aside, NodeFilter.SHOW_TEXT, null);
-    var node;
-    while ((node = walker.nextNode())) {
-      if (node.nodeValue && node.nodeValue.trim() === 'EDUCONTROL') {
-        node.nodeValue = b.centerName;
-      }
-    }
-    var firstBadge = aside.querySelector('div');
-    if (firstBadge && b.logoDataUrl) {
-      var logoCandidates = aside.querySelectorAll('div');
-      for (var i = 0; i < Math.min(logoCandidates.length, 8); i++) {
-        var el = logoCandidates[i];
-        if (el.children.length === 0 && el.textContent.trim() === 'E' && el.className.indexOf('rounded') !== -1) {
-          el.eduHTML = '<img src="' + b.logoDataUrl + '" alt="Logo" class="w-full h-full object-cover rounded-xl" />';
-          el.classList.remove('bg-indigo-600');
-          el.classList.add('overflow-hidden', 'bg-white');
-          break;
-        }
-      }
-    }
-  }
-
-  // Modal oynadagi To'lov cheki va QR sertifikatga rekvizitlarni avtomatik qo'shish
-  var modalRoot = document.getElementById('modal-root');
-  if (!modalRoot || !modalRoot.innerHTML.trim()) return;
-  var panel = modalRoot.querySelector('.modal-panel') || modalRoot.firstElementChild;
-  if (!panel) return;
-
-  var fullText = panel.textContent || '';
-  var isReceiptModal =
-    (fullText.indexOf('Chek') !== -1 || fullText.indexOf('Kvitansiya') !== -1) &&
-    (fullText.indexOf("so'm") !== -1 || fullText.indexOf("To'lov") !== -1) &&
-    fullText.indexOf('SERTIFIKAT') === -1;
-
-  if (isReceiptModal && !panel.querySelector('[data-whitelabel-receipt="1"]')) {
-    var headerBanner = document.createElement('div');
-    headerBanner.setAttribute('data-whitelabel-receipt', '1');
-    headerBanner.className = 'mb-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3';
-    headerBanner.eduHTML =
-      '<div class="flex items-center gap-3">' +
-        renderBrandLogoBadge(b, 'w-11 h-11 text-lg') +
-        '<div>' +
-          '<div class="font-extrabold text-sm text-slate-900">' + b.centerName + '</div>' +
-          (b.address ? '<div class="text-[11px] text-slate-500">📍 ' + b.address + '</div>' : '') +
-          (b.phone ? '<div class="text-[11px] text-slate-500">📞 ' + b.phone + '</div>' : '') +
-        '</div>' +
-      '</div>' +
-      '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">RASMIY CHEK</span>';
-
-    var firstChild = panel.firstElementChild;
-    if (firstChild && firstChild.nextSibling) {
-      panel.insertBefore(headerBanner, firstChild.nextSibling);
-    } else {
-      panel.prepend(headerBanner);
-    }
-
-    if (b.receiptFooter) {
-      var footerBanner = document.createElement('div');
-      footerBanner.className = 'mt-3 pt-2.5 border-t border-dashed border-slate-300 text-center text-[11px] text-slate-500';
-      footerBanner.textContent = b.receiptFooter;
-      panel.appendChild(footerBanner);
-    }
-  }
-
-  var isCertModal = fullText.indexOf('SERTIFIKAT') !== -1 || fullText.indexOf('CERT-') !== -1;
-  if (isCertModal && !panel.querySelector('[data-whitelabel-cert="1"]')) {
-    var certWalker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT, null);
-    var cNode;
-    while ((cNode = certWalker.nextNode())) {
-      if (cNode.nodeValue && cNode.nodeValue.indexOf('EDUCONTROL') !== -1) {
-        cNode.nodeValue = cNode.nodeValue.replace(/EDUCONTROL/g, b.centerName);
-      }
-    }
-    var certMeta = document.createElement('div');
-    certMeta.setAttribute('data-whitelabel-cert', '1');
-    certMeta.className = 'mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500';
-    certMeta.eduHTML =
-      '<span>🏛️ <b>' + b.centerName + '</b>' + (b.address ? ' • ' + b.address : '') + (b.phone ? ' • ' + b.phone : '') + '</span>' +
-      (b.directorName ? '<span>✍️ Tasdiqladi: <b>' + b.directorName + '</b></span>' : '');
-    panel.appendChild(certMeta);
-  }
-}
-
-(function observeBrandingUpdates() {
-  var observer = new MutationObserver(function () {
-    applyWhiteLabelBrandingEverywhere();
-  });
-  if (document.body) {
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
-})();
-
 function renderWhiteLabelBrandingPage(container) {
   var b = getCenterBranding();
   var logoPreview = renderBrandLogoBadge(b, 'w-14 h-14 text-2xl');
@@ -4614,7 +4401,7 @@ function renderWhiteLabelBrandingPage(container) {
   container.eduHTML =
     '<div class="mb-6 flex flex-wrap items-center justify-between gap-4">' +
       '<div>' +
-        '<h2 class="text-2xl font-bold text-slate-900">🎨 Markaz Brendingi va Rekvizitlar (White-Label)</h2>' +
+        '<h2 class="text-2xl font-bold text-slate-900">🎨 Markaz rekvizitlari</h2>' +
         '<p class="text-sm text-slate-500">Kiritilgan nom, logotip va aloqa ma\'lumotlari kirish sahifasiga, to\'lov cheklariga va QR-sertifikatlarga avtomatik tushadi</p>' +
       '</div>' +
     '</div>' +
@@ -4976,7 +4763,7 @@ function renderKassaFreezeImportPage(container) {
   container.eduHTML =
     '<div class="mb-6 flex flex-wrap items-center justify-between gap-4">' +
       '<div>' +
-        '<h2 class="text-2xl font-bold text-slate-900">💳 Kassa Kesimi, Muzlatish & Ommaviy Import</h2>' +
+        '<h2 class="text-2xl font-bold text-slate-900">💳 Kassa va import</h2>' +
         '<p class="text-sm text-slate-500">Naqd, Karta va Click/Payme tushumlari nazorati, kunbay muzlatish va Excel import</p>' +
       '</div>' +
     '</div>' +

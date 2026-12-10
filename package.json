@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "build": "tailwindcss -i scripts/tailwind.css -o assets/tailwind.css --content index.html,assets/app.js,assets/client.js --minify && esbuild scripts/vendor-entry.mjs --bundle --minify --legal-comments=eof --outfile=assets/vendor.js",
+    "build": "node scripts/fonts.cjs && tailwindcss -i scripts/tailwind.css -o assets/tailwind.css --minify && esbuild scripts/vendor-entry.mjs --bundle --minify --legal-comments=eof --outfile=assets/vendor.js",
     "test:server": "node checks/server.cjs",
     "demo": "node scripts/demo.cjs",
     "start:sqlite": "node server.cjs"
@@ -15,6 +15,8 @@
   },
   "private": true,
   "devDependencies": {
+    "@fontsource-variable/inter": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
     "dompurify": "3.5.1",
     "esbuild": "0.28.2",
     "qrcode": "1.5.4",

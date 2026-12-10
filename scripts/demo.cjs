@@ -8,9 +8,10 @@ const port = Number(process.env.PORT || 4173);
 const prefix = '/Educontrol';
 const files = new Set([
   'index.html', 'assets/app.js', 'assets/client.js', 'assets/core.js', 'assets/runtime-config.js',
-  'assets/vendor.js', 'assets/styles.css', 'assets/tailwind.css'
+  'assets/vendor.js', 'assets/workspace.js', 'assets/styles.css', 'assets/tailwind.css',
+  ...['inter-latin', 'inter-latin-ext', 'manrope-latin', 'manrope-latin-ext'].map((file) => 'assets/fonts/' + file + '.woff2')
 ]);
-const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css', woff2: 'font/woff2' };
 createServer(async (request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   const relative = path.startsWith(prefix + '/') ? path.slice(prefix.length + 1) : '';
@@ -21,7 +22,9 @@ createServer(async (request, response) => {
   }
   try {
     const content = await readFile(join(__dirname, '..', file));
-    response.writeHead(200, { 'Content-Type': mime[file.split('.').at(-1)] + '; charset=utf-8', 'Cache-Control': 'no-store' });
+    const extension = file.split('.').at(-1);
+    const mimeType = mime[extension] + (extension === 'woff2' ? '' : '; charset=utf-8');
+    response.writeHead(200, { 'Content-Type': mimeType, 'Cache-Control': 'no-store' });
     response.end(content);
   } catch {
     response.writeHead(404);

@@ -21,7 +21,9 @@ const ttl = 12 * 60 * 60 * 1000;
 const staticPaths = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
-  ...['app.js', 'client.js', 'core.js', 'vendor.js'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/javascript; charset=utf-8']]),
+  ...['app.js', 'client.js', 'core.js', 'vendor.js', 'workspace.js'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/javascript; charset=utf-8']]),
+  ...['inter-latin', 'inter-latin-ext', 'manrope-latin', 'manrope-latin-ext']
+    .map((file) => ['/assets/fonts/' + file + '.woff2', ['assets/fonts/' + file + '.woff2', 'font/woff2']]),
   ...['styles.css', 'tailwind.css'].map((file) => ['/assets/' + file, ['assets/' + file, 'text/css; charset=utf-8']])
 ]);
 

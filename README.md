@@ -2,6 +2,12 @@
 
 O‘quv markazi boshqaruvi, davomat, kassa va Mock-Lab. To‘plamda GitHub Pages uchun brauzerda ishlaydigan demo hamda bitta markazga mo‘ljallangan Node.js va SQLite serveri bor.
 
+## Yangilangan ish maydoni
+
+- Boshqaruv panelida bugungi darslar, belgilanmagan davomat, murojaat eslatmalari va oylik pul oqimi ko‘rinadi.
+- **Qidirish** yoki `⌘ K` / `Ctrl K` orqali bo‘limga o‘ting. Admin o‘quvchini ism yoki telefon orqali topib, kartochkasidan to‘lovga o‘tishi mumkin.
+- **Murojaatlar** bo‘limida qayta bog‘lanish uchun sana qo‘ying. **Mock-Lab** bo‘limida oldingi urinish, tahlil va berilgan sertifikatlar ochiladi.
+
 ## Yangilangan versiyani Mac’da ishga tushirish
 
 Yangilangan SQLite serveri uchun Node.js 24 yoki undan yangi versiya kerak. Tayyor fayllar bilan quyidagicha boshlang.

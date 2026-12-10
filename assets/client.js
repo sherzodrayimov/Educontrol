@@ -94,7 +94,7 @@ new MutationObserver(() => {
   const dialog = modalContainer.querySelector('.modal-panel');
   if (dialog && !dialog.contains(document.activeElement)) {
     if (!previousModalFocus) previousModalFocus = document.activeElement;
-    dialog.focus({ preventScroll: true });
+    (dialog.querySelector('[data-dialog-focus]') || dialog).focus({ preventScroll: true });
   } else if (!dialog && previousModalFocus) {
     previousModalFocus.focus({ preventScroll: true });
     previousModalFocus = null;
@@ -191,7 +191,7 @@ function verificationURL(code) {
 }
 
 function menuFor(user) {
-  return user.role === 'cashier' ? [{ id: 'kassa_freeze', label: 'Kassa va muzlatish', icon: '💳' }] : ROLE_MENUS[user.role] || [];
+  return user.role === 'cashier' ? [{ id: 'kassa_freeze', label: 'Kassa va muzlatish', icon: 'receipt' }] : ROLE_MENUS[user.role] || [];
 }
 
 let publicBranding = {};
@@ -200,68 +200,106 @@ let authView = 'login';
 function renderLogin() {
   const root = document.getElementById('app');
   const brand = getCenterBranding();
-  root.className = 'auth-shell min-h-screen grid place-items-center p-4';
+  const roleDetails = {
+    admin: ['overview', 'Markaz, guruhlar va moliya'],
+    teacher: ['book', 'Darslar, davomat va vazifalar'],
+    student: ['student', 'Mock-Lab va dars jadvali'],
+    parent: ['people', 'Farzandingizning davomati va to‘lovlari'],
+    cashier: ['receipt', 'To‘lovlar va kvitansiyalar']
+  };
+  root.className = 'auth-shell';
   root.eduHTML = `
-    <main class="w-full max-w-md rounded-3xl bg-white p-6 md:p-8 shadow-xl">
-      <div class="flex justify-center mb-3">${renderBrandLogoBadge(brand, 'w-14 h-14 text-2xl')}</div>
-      <h1 class="text-center font-extrabold text-2xl text-slate-900">${escapeHTML(brand.centerName)}</h1>
-      <p class="mt-2 mb-5 text-center text-sm text-slate-600">${escapeHTML(brand.tagline)}</p>
-      ${DEMO ? `
-        <p class="rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900">Bu sinov bazasi. Faqat sun’iy ma’lumotlardan foydalaning.</p>
-        <div class="grid grid-cols-2 mt-4 gap-2">${Object.entries(demoRoles).map(([role, label]) =>
-          `<button type="button" data-demo-role="${role}" class="rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-3 text-sm font-semibold">${label}</button>`).join('')}</div>
-      ` : `
-        <div class="grid grid-cols-3 gap-2 my-4 text-sm">
-          <button type="button" data-auth-view="login" aria-pressed="${authView === 'login'}" class="rounded-xl border px-2 py-2">Kirish</button>
-          <button type="button" data-auth-view="invite" aria-pressed="${authView === 'invite'}" class="rounded-xl border px-2 py-2">Taklif</button>
-          <button type="button" data-auth-view="lead" aria-pressed="${authView === 'lead'}" class="rounded-xl border px-2 py-2">Murojaat</button>
+    <main class="auth-layout">
+      <div class="auth-story">
+        <div class="auth-brand">${brandMark(brand)}<span>${escapeHTML(brand.centerName)}</span></div>
+        <div><h1>O‘quv markazingiz <em>bir joyda.</em></h1><p>${escapeHTML(brand.tagline)}</p></div>
+        <div class="auth-features" aria-label="Asosiy bo‘limlar">
+          <span>${icon('attendance')}Davomat</span><span>${icon('wallet')}Kassa</span><span>${icon('exam')}Mock-Lab</span>
         </div>
-        <form id="auth-form" class="space-y-3">
-          ${authView === 'login' ? `
-            <label class="block text-sm font-semibold">Telefon yoki login<input name="login" autocomplete="username" required maxlength="160" class="edu-field"></label>
-            <label class="block text-sm font-semibold">Parol<input name="password" type="password" autocomplete="current-password" required maxlength="128" class="edu-field"></label>
-            <p class="text-xs text-slate-600">Parolni yangilash uchun markaz administratoridan yangi taklif kodi oling.</p>
-          ` : authView === 'invite' ? `
-            <label class="block text-sm font-semibold">Bir martalik taklif kodi<input name="code" autocomplete="one-time-code" required maxlength="100" class="edu-field"></label>
-            <label class="block text-sm font-semibold">Yangi parol<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" class="edu-field"></label>
-          ` : `
-            <label class="block text-sm font-semibold">Ism va familiya<input name="fullName" autocomplete="name" required maxlength="160" class="edu-field"></label>
-            <label class="block text-sm font-semibold">Telefon<input name="phone" type="tel" autocomplete="tel" required maxlength="24" class="edu-field"></label>
-            <label class="block text-sm font-semibold">Qiziqtirgan kurs<input name="course" required maxlength="160" class="edu-field"></label>
-          `}
-          <button class="w-full rounded-xl bg-indigo-700 px-4 py-3 text-sm font-semibold text-white">${authView === 'login' ? 'Tizimga kirish' : authView === 'invite' ? 'Parolni saqlash va kirish' : 'Murojaat yuborish'}</button>
-        </form>
-      `}
-      <p id="auth-status" role="status" class="mt-3 text-sm text-slate-800"></p>
-      ${brand.phone ? `<p class="mt-5 text-center text-sm text-slate-600">${escapeHTML(brand.phone)}</p>` : ''}
+      </div>
+      <div class="auth-side">
+        <section class="auth-card">
+        ${DEMO ? `
+          <h2>Demoni sinab ko‘ring</h2><p>Rolni tanlang. Demo sun’iy ma’lumotlar bilan ishlaydi.</p>
+          <div class="demo-roles">${Object.entries(demoRoles).map(([role, label]) => {
+            const [glyph, detail] = roleDetails[role];
+            return `<button type="button" data-demo-role="${role}" class="demo-role">
+              <span class="icon-tile">${icon(glyph)}</span><span><strong>${label}</strong><small>${detail}</small></span>${icon('forward')}
+            </button>`;
+          }).join('')}</div>
+        ` : `
+          <h2>${authView === 'invite' ? 'Taklifni faollashtirish' : authView === 'lead' ? 'Kursga qiziqish bildiring' : 'Hisobingizga kiring'}</h2>
+          <div class="auth-tabs" aria-label="Kirish usuli">
+            <button type="button" data-auth-view="login" aria-pressed="${authView === 'login'}">Kirish</button>
+            <button type="button" data-auth-view="invite" aria-pressed="${authView === 'invite'}">Taklif kodi</button>
+            <button type="button" data-auth-view="lead" aria-pressed="${authView === 'lead'}">Murojaat</button>
+          </div>
+          <form id="auth-form" class="auth-form stack-form">
+            ${authView === 'login' ? `
+              <label>Telefon yoki login<input name="login" autocomplete="username" required maxlength="160" class="edu-field"></label>
+            ` : authView === 'invite' ? `
+              <label>Bir martalik taklif kodi<input name="code" autocomplete="one-time-code" required maxlength="100" class="edu-field"></label>
+            ` : `
+              <label>Ism va familiya<input name="fullName" autocomplete="name" required maxlength="160" class="edu-field"></label>
+              <label>Telefon<input name="phone" type="tel" autocomplete="tel" required maxlength="24" class="edu-field"></label>
+              <label>Qiziqtirgan kurs<input name="course" required maxlength="160" class="edu-field"></label>
+            `}
+            ${authView !== 'lead' ? `<div><label for="login-secret" class="block text-sm font-semibold">${authView === 'invite' ? 'Yangi parol' : 'Parol'}</label>
+              <div class="password-field"><input id="login-secret" name="password" type="password" autocomplete="${authView === 'invite' ? 'new-password' : 'current-password'}"
+                ${authView === 'invite' ? 'minlength="12"' : ''} required maxlength="128" class="edu-field">
+                <button type="button" id="toggle-login-secret" class="icon-button" aria-label="Parolni ko‘rsatish" aria-controls="login-secret" aria-pressed="false">${icon('eye')}</button></div>
+              ${authView === 'login' ? '<small>Parol esdan chiqdimi? Markaz administratoridan yangi taklif kodi oling.</small>' : '<small>Kamida 12 ta belgi kiriting.</small>'}
+            </div>` : ''}
+            <button type="submit" class="button-primary">${authView === 'login' ? 'Tizimga kirish' : authView === 'invite' ? 'Parolni saqlash va kirish' : 'Murojaat yuborish'} ${icon('arrow')}</button>
+          </form>
+        `}
+        <p id="auth-status" role="status" class="auth-status"></p>
+        ${brand.phone ? `<a class="auth-contact" href="tel:${escapeHTML(brand.phone.replace(/[^+\d]/g, ''))}">Markaz bilan bog‘lanish · ${escapeHTML(brand.phone)}</a>` : ''}
+        </section>
+      </div>
     </main>`;
+
+  const status = root.querySelector('#auth-status');
+  const setStatus = (message, isError) => {
+    status.textContent = message;
+    status.classList.toggle('is-error', isError);
+  };
   for (const button of root.querySelectorAll('[data-demo-role]')) {
     button.addEventListener('click', async () => {
+      button.disabled = true;
       try { await signIn('/api/auth/demo', { role: button.dataset.demoRole }); }
-      catch (error) { root.querySelector('#auth-status').textContent = error.message; }
+      catch (error) { setStatus(error.message, true); }
+      finally { button.disabled = false; }
     });
   }
   for (const button of root.querySelectorAll('[data-auth-view]')) button.addEventListener('click', () => {
     authView = button.dataset.authView;
     renderLogin();
+    root.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+  });
+  root.querySelector('#toggle-login-secret')?.addEventListener('click', (event) => {
+    const field = root.querySelector('#login-secret');
+    const visible = field.type === 'password';
+    field.type = visible ? 'text' : 'password';
+    event.currentTarget.setAttribute('aria-pressed', String(visible));
+    event.currentTarget.setAttribute('aria-label', visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish');
   });
   root.querySelector('#auth-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const status = root.querySelector('#auth-status');
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
       const body = Object.fromEntries(new FormData(form));
       if (authView === 'lead') {
         await api('/api/public/leads', { method: 'POST', body: JSON.stringify({ ...body, name: body.fullName }) });
         form.reset();
-        status.textContent = 'Murojaatingiz qabul qilindi.';
+        setStatus('Murojaatingiz qabul qilindi.', false);
       } else {
         await signIn(authView === 'invite' ? '/api/auth/invite' : '/api/auth/login', body);
       }
     } catch (error) {
-      status.textContent = error.message;
+      setStatus(error.message, true);
     } finally {
       button.disabled = false;
     }
@@ -274,6 +312,7 @@ async function signIn(url, body) {
   state.activeTab = '';
   state.mobileMenuOpen = false;
   await loadState();
+  document.getElementById('main-content')?.focus({ preventScroll: true });
 }
 
 async function logout() {
@@ -290,21 +329,21 @@ async function logout() {
 
 async function showVerification(code) {
   const root = document.getElementById('app');
-  root.className = 'auth-shell min-h-screen grid place-items-center p-4';
+  root.className = 'auth-shell verify-shell';
   let documentRecord;
   let message = '';
   try {
     ({ document: documentRecord } = await api('/api/verify/' + encodeURIComponent(code.toUpperCase())));
     if (!documentRecord) message = 'Bu raqamga mos hujjat topilmadi.';
   } catch { message = 'Hujjatni hozir tekshirib bo‘lmadi. Qayta urinib ko‘ring.'; }
-  root.eduHTML = `<main class="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl">
+  root.eduHTML = `<main class="auth-card">
     <h1 class="text-2xl font-extrabold">Hujjatni tekshirish</h1>
     ${documentRecord ? `<p class="mt-4 text-emerald-800 font-semibold">${DEMO ? 'Sinov hujjati' : 'Server bazasida tasdiqlandi'}</p>
-      <p>${escapeHTML(documentRecord.kind)} · ${escapeHTML(documentRecord.code)}</p><p>${escapeHTML(documentRecord.date)}</p>
+      <p class="verification-code">${escapeHTML(documentRecord.kind)} · ${escapeHTML(documentRecord.code)}</p><p>${escapeHTML(documentRecord.date)}</p>
       ${documentRecord.title ? `<p>${escapeHTML(documentRecord.title)} · ${Number(documentRecord.score)}%</p>` : `<p>${formatSom(documentRecord.amount)}</p>`}`
       : `<p class="mt-4 text-slate-800">${escapeHTML(message)}</p>`}
     <form class="mt-5 space-y-2"><label class="block text-sm font-semibold">Hujjat raqami<input name="code" class="edu-field" required maxlength="65" value="${escapeHTML(code)}"></label>
-    <button class="rounded-xl bg-indigo-700 text-white px-4 py-2">Tekshirish</button></form>
+    <button class="button-primary">Tekshirish</button></form>
     <a class="inline-block mt-4 text-indigo-700" href="./">Kirish sahifasi</a>
     </main>`;
   root.querySelector('form').addEventListener('submit', (event) => {
@@ -349,7 +388,7 @@ function renderSystem(container) {
       </section>
       <section class="bg-white border border-slate-200 rounded-2xl p-5">
         <h3 class="font-bold mb-3">${DEMO ? 'Demo bazasi' : 'Taklif kodi va zaxira'}</h3>
-        ${DEMO ? '<button id="system-export" class="rounded-xl border py-2 px-4">JSON eksport</button>' :
+        ${DEMO ? '<div class="flex flex-wrap gap-2"><button id="system-export" class="button-secondary">JSON eksport</button><button id="system-reset" class="button-secondary">Demoni tiklash</button></div>' :
         `<p class="text-sm mb-3">Shaxsini tasdiqlagan foydalanuvchiga bir martalik kodni xavfsiz kanal orqali bering.</p>
           <form id="account-invite" class="space-y-3"><label class="block text-sm">Hisob<select name="userId" class="edu-field" required><option value="">Hisobni tanlang</option>${options(users)}</select></label>
           <button class="rounded-xl bg-indigo-700 text-white py-2 px-4">Kod yaratish</button></form>
@@ -373,6 +412,7 @@ function renderSystem(container) {
     } catch (error) { showToast(error.message, true); }
   });
   container.querySelector('#system-export')?.addEventListener('click', exportDbJson);
+  container.querySelector('#system-reset')?.addEventListener('click', resetDemoDb);
   const invite = container.querySelector('#account-invite');
   invite?.addEventListener('submit', async (event) => {
     event.preventDefault();
