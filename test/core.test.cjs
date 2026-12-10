@@ -102,3 +102,18 @@ test('CRM follow-up reminders can be scheduled, rescheduled and completed by an 
   assert.equal(lead.followUpDate, '');
   assert.equal(lead.followUpNote, '');
 });
+
+test('parent request needs a child link and an existing live account cannot be taken over via registration', () => {
+  const { db, student } = sample();
+  const phone = '000000111';
+  core.addAuthRequest(db, 'registration', { fullName: 'Sinov ota-ona', phone, role: 'parent' });
+  const id = db.authRequests[0].id;
+  assert.throws(() => core.resolveAuthRequest(db, id, { action: 'approve' }), { status: 400 });
+  assert.equal(db.authRequests.length, 1);
+  const result = core.resolveAuthRequest(db, id, { action: 'approve', childId: student.id });
+  assert.deepEqual(result.account.childIds, [student.id]);
+  assert.equal(db.authRequests.length, 0);
+  result.account.passwordHash = 'existing';
+  core.addAuthRequest(db, 'registration', { fullName: 'Sinov ota-ona', phone, role: 'parent' });
+  assert.throws(() => core.resolveAuthRequest(db, db.authRequests[0].id, { action: 'approve' }), { status: 409 });
+});

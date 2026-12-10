@@ -87,10 +87,42 @@ async function main() {
     assert.equal(result.score, 1);
     assert.equal((await call('GET', '/api/verify/' + result.certNo)).document.score, 100);
     assert.ok(!JSON.stringify(await call('GET', '/api/state', null, admin.cookie)).includes('passwordHash'));
+    const registration = { fullName: 'Yangi sinov o‘quvchisi', phone: '000000106', role: 'student' };
+    await call('POST', '/api/auth/register', { ...registration, role: 'admin' }, null, 400);
+    await call('POST', '/api/auth/register', registration, null, 202);
+    await call('POST', '/api/auth/register', registration, null, 202);
+    await call('POST', '/api/auth/login', { login: registration.phone, password }, null, 401);
+    const registerQueue = (await call('GET', '/api/state', null, admin.cookie)).authRequests;
+    assert.equal(registerQueue.length, 1);
+    const approve = { requestId: registerQueue[0].id, groupId: group.id, action: 'approve' };
+    await call('POST', '/api/accounts/requests/resolve', approve, sessions.teacher, 403);
+    const activation = await call('POST', '/api/accounts/requests/resolve', approve, admin.cookie);
+    assert.equal(activation.minutes, 1440);
+    const account = await call('POST', '/api/auth/invite', { code: activation.code, password });
+    assert.equal(account.user.role, 'student');
+    assert.equal(account.user.groupId, group.id);
+    await call('POST', '/api/auth/invite', { code: activation.code, password }, null, 401);
+
+    const recoveryPath = '/api/auth/recovery/request';
+    const known = await call('POST', recoveryPath, { phone: registration.phone }, null, 202);
+    const unknown = await call('POST', recoveryPath, { phone: '000000199' }, null, 202);
+    assert.deepEqual(known, unknown);
+    const recoveryQueue = (await call('GET', '/api/state', null, admin.cookie)).authRequests;
+    assert.equal(recoveryQueue.length, 1);
+    const recovery = await call('POST', '/api/accounts/requests/resolve',
+      { requestId: recoveryQueue[0].id, action: 'approve' }, admin.cookie);
+    assert.equal(recovery.minutes, 30);
+    const nextPassword = randomBytes(20).toString('hex');
+    const reset = await call('POST', '/api/auth/invite', { code: recovery.code, password: nextPassword });
+    assert.equal(reset.user.id, account.user.id);
+    await call('GET', '/api/state', null, account.cookie, 401);
+    await call('POST', '/api/auth/login', { login: registration.phone, password }, null, 401);
+    await call('POST', '/api/auth/login', { login: registration.phone, password: nextPassword });
+    await call('POST', '/api/auth/invite', { code: recovery.code, password: nextPassword }, null, 401);
     const backupPath = join(dir, 'backup.sqlite');
     execFileSync(process.execPath, ['server.cjs', 'backup', backupPath], { env });
     assert.ok((await stat(backupPath)).size > 0);
-    console.log('Server: auth, bir martalik taklif, rollar, murojaat va eslatma, davomat, parallel to‘lov, QR tekshiruvi, Mock-Lab, SQLite zaxirasi — OK');
+    console.log('Server: kirish, ro‘yxatdan o‘tish, tiklash, bir martalik kod, rollar, murojaat va eslatma, davomat, parallel to‘lov, QR tekshiruvi, Mock-Lab, SQLite zaxirasi — OK');
   } finally {
     server.kill();
     await stopped;
