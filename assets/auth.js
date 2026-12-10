@@ -107,7 +107,7 @@ function renderLogin() {
           <h2 id="auth-heading" tabindex="-1">${page.heading}</h2>
           ${authNotice ? `<p class="auth-notice" role="status">${escapeHTML(authNotice)}</p>` : ''}
           ${shownDemoCode ? `<p class="auth-notice">Sinov kodi <output id="demo-recovery-code">${escapeHTML(shownDemoCode)}</output></p>` : ''}
-          ${DEMO && isEntry ? '<p class="auth-description">Sinov hisobi uchun uydirma telefon raqami va paroldan foydalaning.</p>' : ''}
+          ${DEMO && isEntry ? '<p class="auth-description">Sinov hisobi uchun telefon raqami va paroldan foydalaning.</p>' : ''}
           <form id="auth-form" class="auth-form stack-form">
             ${authFields(authView)}
             <p id="auth-status" role="status" class="auth-status"></p>
@@ -119,7 +119,7 @@ function renderLogin() {
             <button type="button" class="auth-text-link" data-auth-view="lead">Kurs bo‘yicha murojaat</button>
           </div>` : ''}
           ${DEMO && authView === 'login' ? `<details class="demo-access">
-            <summary>Sinov rollari bilan tezkor kirish</summary>
+            <summary>Demo rollari bilan tezkor kirish</summary>
             <div class="demo-roles">${Object.entries(demoRoles).map(([role, label]) => {
               const [glyph, detail] = demoRoleDetails[role];
               return `<button type="button" data-demo-role="${role}" class="demo-role"><span class="icon-tile">${icon(glyph)}</span>
@@ -187,7 +187,7 @@ function renderLogin() {
       } else if (view === 'recovery') {
         const response = await api('/api/auth/recovery/request', { method: 'POST', body: JSON.stringify(body) });
         if (form.isConnected) chooseAuthView('recoverCode', DEMO
-          ? 'Sinov kodini kiriting va yangi parol tanlang.'
+          ? 'Demo kodini kiriting va yangi parol tanlang.'
           : 'So‘rov qabul qilindi. Agar raqam hisobga bog‘langan bo‘lsa, markaz tasdiqdan so‘ng kod beradi.', response.code);
       } else {
         await api('/api/public/leads', { method: 'POST', body: JSON.stringify({ name: body.fullName, phone: body.phone, course: body.course }) });
